@@ -6,6 +6,7 @@ import AdminVerificationPage from './pages/AdminVerificationPage'
 import AdminBlockchainPage from './pages/AdminBlockchainPage'
 import { getThreatDetections } from './services/threatApi'
 import AuditTrailPage from './pages/AuditTrailPage'
+import SecurityReportsPage from './pages/SecurityReportsPage'
 import {
   Activity,
   AlertTriangle,
@@ -1205,10 +1206,14 @@ function WorkspaceLayout() {
           />
           <Route
             path="/reports"
-            element={
-              <PlaceholderPage title="Security reports" />
-            }
-          />
+             element={
+              user?.role?.toUpperCase() === 'CREATOR' ? (
+          <SecurityReportsPage />
+           ) : (
+      <PlaceholderPage title="Security reports are available to creators only" />
+    )
+  }
+/>
 
           <Route
   path="/audit"
