@@ -5,6 +5,7 @@ import { ClipboardCheck } from 'lucide-react'
 import AdminVerificationPage from './pages/AdminVerificationPage'
 import AdminBlockchainPage from './pages/AdminBlockchainPage'
 import { getThreatDetections } from './services/threatApi'
+import AuditTrailPage from './pages/AuditTrailPage'
 import {
   Activity,
   AlertTriangle,
@@ -134,40 +135,47 @@ function Sidebar({
   const [activeThreatCount, setActiveThreatCount] =
     useState<number | null>(null)
 
-  useEffect(() => {
-    let isMounted = true
+  
+useEffect(() => {
+  if (user?.role?.toUpperCase() !== 'CREATOR') {
+    setActiveThreatCount(null)
+    return
+  }
 
-    const fetchThreatCount = async () => {
-      try {
-        const response = await getThreatDetections()
+  let isMounted = true
 
-        const activeCount = response.detections.filter(
-          (detection) =>
-            !['SAFE', 'DISMISSED'].includes(
-              detection.investigation_status.toUpperCase(),
-            ),
-        ).length
+  const fetchThreatCount = async () => {
+    try {
+      const response = await getThreatDetections()
 
-        if (isMounted) {
-          setActiveThreatCount(activeCount)
-        }
-      } catch {
-        // Keep navigation usable if threat data is unavailable.
+      const activeCount = response.detections.filter(
+        (detection) =>
+          !['SAFE', 'DISMISSED'].includes(
+            detection.investigation_status.toUpperCase(),
+          ),
+      ).length
+
+      if (isMounted) {
+        setActiveThreatCount(activeCount)
       }
+    } catch {
+      // Keep navigation usable if threat data is unavailable.
     }
+  }
 
-    void fetchThreatCount()
+  void fetchThreatCount()
 
-    const intervalId = window.setInterval(
-      fetchThreatCount,
-      30_000,
-    )
+  const intervalId = window.setInterval(
+    fetchThreatCount,
+    30_000,
+  )
 
-    return () => {
-      isMounted = false
-      window.clearInterval(intervalId)
-    }
-  }, [])
+  return () => {
+    isMounted = false
+    window.clearInterval(intervalId)
+  }
+}, [user?.role])
+
 
   const isAdmin = user?.role?.toUpperCase() === 'ADMIN'
 
@@ -1203,11 +1211,9 @@ function WorkspaceLayout() {
           />
 
           <Route
-            path="/audit"
-            element={
-              <PlaceholderPage title="Audit trail" />
-            }
-          />
+  path="/audit"
+  element={<AuditTrailPage />}
+/>
 
           <Route
             path="/settings"
