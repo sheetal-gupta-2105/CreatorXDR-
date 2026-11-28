@@ -33,12 +33,11 @@ services:
       - .env
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-creatorxdr}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-creatorxdr}
-      FRONTEND_ORIGIN: http://localhost:5173
+      FRONTEND_ORIGIN: http://172.20.10.3:5173
       IDENTITY_STORAGE_PATH: /app/storage/identity_documents
       FLASK_DEBUG: "true"
       AUTH_DEBUG_OTP: "true"
-    ports:
-      - "127.0.0.1:5001:5001"
+    
     volumes:
       - identity_documents:/app/storage/identity_documents
     depends_on:
