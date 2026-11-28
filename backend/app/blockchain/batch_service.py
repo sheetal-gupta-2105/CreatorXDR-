@@ -7,10 +7,12 @@ from app.extensions import db
 from app.models import (
     AdminAuditLog,
     MerkleBatch,
+    
     MerkleBatchLeaf,
 )
 from app.blockchain.hashing import (
     HASH_VERSION,
+    SUPPORTED_HASH_VERSIONS,
     hash_audit_event,
 )
 from app.blockchain.merkle_tree import (
@@ -174,9 +176,9 @@ def verify_merkle_batch(batch_id: str) -> bool:
     if batch is None:
         return False
 
-    if batch.hash_version != HASH_VERSION:
+    if batch.hash_version not in SUPPORTED_HASH_VERSIONS:
+        
         return False
-
     leaves = sorted(
         batch.leaves,
         key=lambda leaf: leaf.leaf_index,

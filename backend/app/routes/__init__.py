@@ -4,6 +4,7 @@ from app.routes.auth import auth_bp
 from app.routes.verification import verification_bp
 from app.routes.admin_verification import admin_verification_bp
 from app.routes.admin_blockchain import admin_blockchain_bp
+from app.routes.audit import audit_bp
 
 __all__ = [
     "health_bp",
@@ -11,5 +12,6 @@ __all__ = [
     "verification_bp",
     "admin_verification_bp",
     "admin_blockchain_bp",
-     "threats_bp",
+    "threats_bp",
+    "audit_bp",
 ]
