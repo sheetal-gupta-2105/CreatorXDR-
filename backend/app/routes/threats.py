@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-
+from app.services.audit_service import record_audit_event
 from flask import Blueprint, jsonify, request, current_app
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from sqlalchemy.exc import IntegrityError
@@ -262,7 +262,21 @@ def create_reference_profile():
         )
 
         db.session.add(profile)
+        db.session.flush()
+
+        record_audit_event(
+            actor_id=user.id,
+            actor_role="CREATOR",
+            event_type="REFERENCE_PROFILE_CREATED",
+            resource_type="SOCIAL_PROFILE",
+            resource_id=profile.id,
+            metadata={
+                "platform": profile.platform,
+            },
+        )
+
         db.session.commit()
+
 
     except ProfileImageError as error:
         db.session.rollback()
@@ -321,8 +335,19 @@ def upload_reference_profile_image(profile_id):
 
     try:
         new_filename = _store_profile_image(uploaded_image)
-
         profile.profile_image_path = new_filename
+
+        record_audit_event(
+            actor_id=user.id,
+            actor_role="CREATOR",
+            event_type="PROFILE_IMAGE_UPLOADED",
+            resource_type="SOCIAL_PROFILE",
+            resource_id=profile.id,
+            metadata={
+                "platform": profile.platform,
+            },
+        )
+
         db.session.commit()
 
     except ProfileImageError as error:
@@ -409,6 +434,7 @@ def analyze_candidate_profile():
             source="MANUAL",
         )
 
+        
         db.session.add(candidate)
         db.session.flush()
 
@@ -453,7 +479,22 @@ def analyze_candidate_profile():
         )
 
         db.session.add(detection)
+        db.session.flush()
+
+        record_audit_event(
+            actor_id=user.id,
+            actor_role="CREATOR",
+            event_type="THREAT_ANALYSIS_RUN",
+            resource_type="THREAT_DETECTION",
+            resource_id=detection.id,
+            metadata={
+                "risk_level": detection.risk_level,
+                "platform": candidate.platform,
+            },
+        )
+
         db.session.commit()
+
 
     except ProfileImageError as error:
         db.session.rollback()
@@ -536,6 +577,7 @@ def get_detection(detection_id):
     return jsonify({"detection": result}), 200
 
 
+
 @threats_bp.patch("/detections/<detection_id>/status")
 @limiter.limit(
     lambda: current_app.config.get("RATELIMIT_THREAT_READ", "60 per minute"),
@@ -575,14 +617,35 @@ def update_detection_status(detection_id):
             "allowed_statuses": sorted(ALLOWED_STATUSES),
         }), 400
 
+    previous_status = detection.investigation_status
+
+    if previous_status == status:
+        return jsonify({
+            "message": "Investigation status is unchanged.",
+            "detection": detection.to_dict(),
+        }), 200
 
     detection.investigation_status = status
 
     try:
+        record_audit_event(
+            actor_id=user.id,
+            actor_role="CREATOR",
+            event_type="THREAT_STATUS_UPDATED",
+            resource_type="THREAT_DETECTION",
+            resource_id=detection.id,
+            metadata={
+                "investigation_status": status,
+            },
+        )
+
         db.session.commit()
+
     except Exception:
         db.session.rollback()
-        return jsonify({"error": "Detection status could not be updated."}), 500
+        return jsonify({
+            "error": "Detection status could not be updated."
+        }), 500
 
     return jsonify({
         "message": "Investigation status updated.",

@@ -1,6 +1,7 @@
 
 import json
-from app.blockchain.hashing import HASH_VERSION, hash_audit_event
+from app.services.audit_service import record_audit_event
+from app.models.admin_audit import AdminAuditLog
 import logging
 import re
 
@@ -102,21 +103,16 @@ def _admin_submission_dict(submission):
 
 
 
+
 def _record_audit(admin_id, submission_id, event_type):
-    audit_log = AdminAuditLog(
-        admin_id=admin_id,
-        submission_id=submission_id,
+    return record_audit_event(
+        actor_id=admin_id,
+        actor_role="ADMIN",
         event_type=event_type,
+        resource_type="VERIFICATION_SUBMISSION",
+        resource_id=submission_id,
+        submission_id=submission_id,
     )
-
-    db.session.add(audit_log)
-
-    # Populate the database-generated ID and timestamp first.
-    db.session.flush()
-
-    # Generate the hash from the canonical audit event.
-    audit_log.event_hash = hash_audit_event(audit_log)
-    audit_log.hash_version = HASH_VERSION
 
 
 

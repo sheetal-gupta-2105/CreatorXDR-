@@ -31,6 +31,7 @@ from app.routes import (
     admin_verification_bp,
     admin_blockchain_bp,
     threats_bp,
+    audit_bp,
 )
 
 from app.services.auth_service import (
@@ -178,7 +179,11 @@ def create_app(test_config=None):
         health_bp,
         url_prefix="/api",
     )
-
+        # Register unified audit trail routes
+    app.register_blueprint(
+        audit_bp,
+        url_prefix="/api/audit",
+    )
     # Register authentication routes
     app.register_blueprint(
         auth_bp,

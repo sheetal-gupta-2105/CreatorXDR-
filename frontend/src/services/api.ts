@@ -317,3 +317,7 @@ export async function updateUserProfile(
     },
   })
 }
+
+export async function apiGet<T>(endpoint: string): Promise<T> {
+  return apiRequest<T>(endpoint)
+}
