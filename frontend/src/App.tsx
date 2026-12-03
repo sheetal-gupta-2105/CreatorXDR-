@@ -376,8 +376,10 @@ function MoreIcon() {
 }
 
 function Topbar({
+  currentPage,
   onMenuClick,
 }: {
+  currentPage: string
   onMenuClick: () => void
 }) {
   const [notificationsOpen, setNotificationsOpen] =
@@ -406,7 +408,7 @@ function Topbar({
         <div className="breadcrumb">
           <span>Workspace</span>
           <span className="breadcrumb-separator">/</span>
-          <strong>Overview</strong>
+          <strong>{currentPage}</strong>
         </div>
       </div>
 
@@ -1167,6 +1169,7 @@ function WorkspaceLayout() {
 
       <main className="main-area">
         <Topbar
+          currentPage={currentPage}
           onMenuClick={() => setMobileOpen(true)}
         />
 
