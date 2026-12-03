@@ -65,6 +65,7 @@
 }
 
 .brand-name {
+  display: block;
   color: #1d1d1f;
   font-size: 16px;
   font-weight: 720;
@@ -73,11 +74,17 @@
 }
 
 .brand-caption {
+  display: block;
   margin-top: 3px;
   color: #86868b;
   font-size: 10px;
   font-weight: 650;
   letter-spacing: 1.05px;
+}
+
+.sidebar-close {
+  display: none;
+  margin-left: auto;
 }
 
 .workspace-switcher {
@@ -1453,8 +1460,13 @@ a:focus-visible {
     transition: transform 200ms ease;
   }
 
-  .sidebar.mobile-open {
+  .sidebar.mobile-open,
+  .sidebar.sidebar-open {
     transform: translateX(0);
+  }
+
+  .sidebar-close {
+    display: grid;
   }
 
   .main-area {
