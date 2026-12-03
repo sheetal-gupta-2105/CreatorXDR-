@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 
 import DemoModal from '../components/DemoModal'
-import { useDemo } from '../context/DemoContext'
+import { useDataMode } from '../context/DataModeContext'
 import {
   DEMO_PROVIDERS,
   type DemoProviderFixture,
@@ -30,13 +30,13 @@ function formatSyncTime(value: string | null): string {
 
 function ConnectedAccountsPage() {
   const {
-    demoMode,
+    isDemo,
     connectedAccounts,
     connectProvider,
     syncProvider,
     disconnectProvider,
     showToast,
-  } = useDemo()
+  } = useDataMode()
 
   const [consentTarget, setConsentTarget] = useState<DemoProviderFixture | null>(
     null,
@@ -100,16 +100,17 @@ function ConnectedAccountsPage() {
         </div>
       </header>
 
-      {demoMode ? (
+      {isDemo ? (
         <div className="accounts-summary-strip" role="status">
           <div className="accounts-summary-left">
             <ShieldCheck size={17} />
             <strong>
               {connectedCount} of {DEMO_PROVIDERS.length} connected
             </strong>
+            <span className="demo-tag">Simulated</span>
           </div>
           <span className="accounts-summary-note">
-            Simulated client-side connections (demo mode)
+            Simulated client-side connections (session only)
           </span>
         </div>
       ) : (
@@ -122,7 +123,7 @@ function ConnectedAccountsPage() {
       <div className="accounts-grid">
         {DEMO_PROVIDERS.map((provider) => {
           const accountState = connectedAccounts[provider.id]
-          const isConnected = demoMode && Boolean(accountState?.connected)
+          const isConnected = isDemo && Boolean(accountState?.connected)
           const isSyncing = syncingId === provider.id
 
           return (
@@ -148,7 +149,7 @@ function ConnectedAccountsPage() {
                 </span>
               </div>
 
-              {demoMode && (
+              {isDemo && (
                 <>
                   <div className="accounts-meta-grid">
                     <div className="accounts-meta-item">
@@ -188,7 +189,7 @@ function ConnectedAccountsPage() {
               )}
 
               <div className="accounts-card-footer">
-                {!demoMode ? (
+                {!isDemo ? (
                   <>
                     <span className="accounts-card-note">
                       OAuth integration not yet enabled
@@ -266,7 +267,7 @@ function ConnectedAccountsPage() {
         }
         titleId="consent-modal-title"
         descriptionId="consent-modal-desc"
-        footerNote="Simulated connection for demo"
+        footerNote="Simulated connection"
         onClose={() => {
           if (!connecting) setConsentTarget(null)
         }}
@@ -318,7 +319,7 @@ function ConnectedAccountsPage() {
         }
         titleId="disconnect-modal-title"
         descriptionId="disconnect-modal-desc"
-        footerNote="Simulated connection for demo"
+        footerNote="Simulated connection"
         onClose={() => setDisconnectTarget(null)}
         actions={
           <>
