@@ -250,19 +250,19 @@
   transition: width 200ms ease;
 }
 
-.risk-critical {
+.reports-page .risk-critical {
   background-color: #bd4141;
 }
 
-.risk-high {
+.reports-page .risk-high {
   background-color: #d98542;
 }
 
-.risk-medium {
+.reports-page .risk-medium {
   background-color: #d3a63d;
 }
 
-.risk-low {
+.reports-page .risk-low {
   background-color: #399b71;
 }
 
