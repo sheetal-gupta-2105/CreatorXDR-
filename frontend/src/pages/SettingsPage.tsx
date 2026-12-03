@@ -1,19 +1,25 @@
+import { useEffect, useState, type FormEvent } from 'react'
 import {
+  Bell,
   CheckCircle2,
   KeyRound,
+  Laptop,
   LogOut,
   Monitor,
   Moon,
   RotateCcw,
+  Save,
   Settings as SettingsIcon,
   ShieldCheck,
   Smartphone,
   Sun,
 } from 'lucide-react'
 
+import DemoModal from '../components/DemoModal'
 import { useAuth } from '../context/AuthContext'
 import { useDemo } from '../context/DemoContext'
 import { useTheme, type ThemeMode } from '../context/ThemeContext'
+import type { DemoDensity, DemoNotificationPrefs } from '../demo/fixtures'
 
 import './Settings.css'
 
@@ -23,10 +29,85 @@ const THEME_OPTIONS: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
   { value: 'system', label: 'System', icon: Monitor },
 ]
 
+const DENSITY_OPTIONS: { value: DemoDensity; label: string }[] = [
+  { value: 'comfortable', label: 'Comfortable' },
+  { value: 'compact', label: 'Compact' },
+]
+
+const NOTIFICATION_ITEMS: {
+  key: keyof DemoNotificationPrefs
+  title: string
+  description: string
+}[] = [
+  {
+    key: 'emailAlerts',
+    title: 'Email alerts',
+    description: 'Receive account security alerts by email.',
+  },
+  {
+    key: 'highRiskThreatAlerts',
+    title: 'High-risk threat alerts',
+    description: 'Notify immediately when high-risk impersonation is detected.',
+  },
+  {
+    key: 'weeklySecurityReport',
+    title: 'Weekly security report',
+    description: 'Send a weekly digest of posture and threat activity.',
+  },
+  {
+    key: 'verificationStatusUpdates',
+    title: 'Verification status updates',
+    description: 'Notify when identity document review status changes.',
+  },
+]
+
 function SettingsPage() {
   const { user, logout } = useAuth()
-  const { demoMode, setDemoMode, resetDemoData, showToast } = useDemo()
+  const {
+    demoMode,
+    setDemoMode,
+    density,
+    setDensity,
+    demoFullName,
+    setDemoFullName,
+    notificationPrefs,
+    setNotificationPref,
+    sessions,
+    signOutOtherSessions,
+    resetDemoData,
+    showToast,
+  } = useDemo()
   const { themeMode, resolvedTheme, setThemeMode, toggleTheme } = useTheme()
+
+  const activeName =
+    (demoMode && demoFullName ? demoFullName : user?.full_name) || ''
+  const [nameInput, setNameInput] = useState(activeName)
+  const [confirmOtherSessionsOpen, setConfirmOtherSessionsOpen] =
+    useState(false)
+
+  useEffect(() => {
+    setNameInput(activeName)
+  }, [activeName])
+
+  const otherSessionsCount = sessions.filter((s) => !s.isCurrent).length
+
+  function handleSaveName(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!demoMode) return
+    const trimmed = nameInput.trim()
+    if (!trimmed) {
+      showToast('Enter a display name before saving.')
+      return
+    }
+    setDemoFullName(trimmed)
+    showToast('Profile name saved locally (demo mode).')
+  }
+
+  function handleConfirmSignOutOthers() {
+    signOutOtherSessions()
+    setConfirmOtherSessionsOpen(false)
+    showToast('Signed out of other demo sessions.')
+  }
 
   return (
     <section className="settings-page">
@@ -95,20 +176,81 @@ function SettingsPage() {
               </button>
             </div>
           </div>
+
+          <div className="settings-appearance-rows">
+            <div className="settings-appearance-row">
+              <div>
+                <strong>Layout density</strong>
+                <span>
+                  Adjust padding across cards and navigation ({demoMode ? 'saved locally' : 'demo mode off'}).
+                </span>
+              </div>
+
+              <div
+                className="settings-theme-options"
+                role="radiogroup"
+                aria-label="Layout density"
+              >
+                {DENSITY_OPTIONS.map((option) => {
+                  const isActive = (demoMode ? density : 'comfortable') === option.value
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={isActive}
+                      disabled={!demoMode}
+                      className={`settings-theme-option ${isActive ? 'active' : ''}`}
+                      onClick={() => {
+                        setDensity(option.value)
+                        showToast(`Density set to ${option.label}.`)
+                      }}
+                    >
+                      {option.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
         </section>
 
         <section className="settings-panel">
           <div className="settings-panel-heading">
             <div>
               <h2>Profile</h2>
-              <p>Read-only details from your authenticated CreatorXDR account.</p>
+              <p>
+                {demoMode
+                  ? 'Name edits are stored locally in demo mode; account fields below are read-only.'
+                  : 'Read-only details from your authenticated CreatorXDR account.'}
+              </p>
             </div>
           </div>
+
+          {demoMode && (
+            <form className="settings-name-form" onSubmit={handleSaveName}>
+              <label htmlFor="settings-display-name" className="sr-only">
+                Display name
+              </label>
+              <input
+                id="settings-display-name"
+                type="text"
+                value={nameInput}
+                onChange={(event) => setNameInput(event.target.value)}
+                maxLength={120}
+                placeholder="Enter display name"
+              />
+              <button type="submit" className="settings-save-button">
+                <Save size={14} />
+                Save
+              </button>
+            </form>
+          )}
 
           <div className="settings-profile-list">
             <div className="settings-profile-item">
               <span>Full name</span>
-              <strong>{user?.full_name?.trim() || 'Not set'}</strong>
+              <strong>{activeName.trim() || 'Not set'}</strong>
             </div>
 
             <div className="settings-profile-item">
@@ -148,6 +290,52 @@ function SettingsPage() {
         </section>
 
         <section className="settings-panel">
+          <div className="settings-panel-heading">
+            <div>
+              <h2>Notifications</h2>
+              <p>
+                {demoMode
+                  ? 'Local alert preferences for this browser (demo mode).'
+                  : 'Enable demo mode to preview notification preferences.'}
+              </p>
+            </div>
+            <Bell size={18} style={{ color: 'var(--cx-text-secondary)' }} />
+          </div>
+
+          <div className="settings-security-list">
+            {NOTIFICATION_ITEMS.map((item) => {
+              const checked = notificationPrefs[item.key]
+              return (
+                <div className="settings-security-row" key={item.key}>
+                  <div>
+                    <strong>{item.title}</strong>
+                    <p>{item.description}</p>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={checked}
+                    aria-label={item.title}
+                    disabled={!demoMode}
+                    className={`settings-switch ${checked ? 'on' : ''}`}
+                    onClick={() => {
+                      const next = !checked
+                      setNotificationPref(item.key, next)
+                      showToast(
+                        `${item.title} ${next ? 'enabled' : 'disabled'}.`,
+                      )
+                    }}
+                  >
+                    <span className="settings-switch-thumb" />
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+
+        <section className="settings-panel settings-panel-wide">
           <div className="settings-panel-heading">
             <div>
               <h2>Security</h2>
@@ -215,6 +403,50 @@ function SettingsPage() {
               </div>
             </div>
           </div>
+
+          {demoMode && (
+            <div style={{ marginTop: '20px' }}>
+              <div className="settings-panel-heading" style={{ marginBottom: '10px' }}>
+                <div>
+                  <h2>Active sessions (Demo)</h2>
+                  <p>Simulated device sessions stored locally in this browser.</p>
+                </div>
+
+                <button
+                  type="button"
+                  className="settings-quick-toggle"
+                  disabled={otherSessionsCount === 0}
+                  onClick={() => setConfirmOtherSessionsOpen(true)}
+                >
+                  Sign out of other devices
+                </button>
+              </div>
+
+              <div className="settings-sessions-list">
+                {sessions.map((session) => (
+                  <div className="settings-session-row" key={session.id}>
+                    <div className="settings-session-info">
+                      <div className="settings-session-icon">
+                        <Laptop size={15} />
+                      </div>
+                      <div>
+                        <strong>{session.device}</strong>
+                        <span>
+                          {session.browser} · {session.city} · {session.lastActive}
+                        </span>
+                      </div>
+                    </div>
+
+                    {session.isCurrent && (
+                      <span className="settings-status-pill verified">
+                        Current
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
 
         <section className="settings-panel settings-panel-wide">
@@ -276,6 +508,38 @@ function SettingsPage() {
           </div>
         </section>
       </div>
+
+      <DemoModal
+        open={confirmOtherSessionsOpen}
+        title="Sign out of other devices?"
+        subtitle={`This removes ${otherSessionsCount} simulated session${otherSessionsCount === 1 ? '' : 's'} from your local demo list.`}
+        titleId="sessions-modal-title"
+        descriptionId="sessions-modal-desc"
+        footerNote="Simulated action for demo"
+        onClose={() => setConfirmOtherSessionsOpen(false)}
+        actions={
+          <>
+            <button
+              type="button"
+              className="demo-modal-cancel"
+              onClick={() => setConfirmOtherSessionsOpen(false)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="demo-modal-danger"
+              onClick={handleConfirmSignOutOthers}
+            >
+              Sign out others
+            </button>
+          </>
+        }
+      >
+        <p style={{ margin: 0 }}>
+          Your current session on this device will remain active.
+        </p>
+      </DemoModal>
     </section>
   )
 }

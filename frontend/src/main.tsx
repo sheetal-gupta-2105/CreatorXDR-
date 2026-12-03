@@ -7,6 +7,7 @@ import App from './App'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { DemoProvider } from './context/DemoContext'
 import { ThemeProvider } from './context/ThemeContext'
+import ToastContainer from './components/Toast'
 import AuthPage from './pages/AuthPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
@@ -47,6 +48,7 @@ createRoot(document.getElementById('root')!).render(
         <DemoProvider>
           <AuthProvider>
             <AuthGate />
+            <ToastContainer />
           </AuthProvider>
         </DemoProvider>
       </ThemeProvider>

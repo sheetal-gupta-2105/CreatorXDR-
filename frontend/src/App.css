@@ -1753,6 +1753,26 @@ a:focus-visible {
   }
 }
 
+[data-density="compact"] .page-content,
+[data-density="compact"] .settings-page,
+[data-density="compact"] .accounts-page,
+[data-density="compact"] .audit-page,
+[data-density="compact"] .reports-page {
+  padding-top: 22px;
+  padding-bottom: 28px;
+}
+
+[data-density="compact"] .panel,
+[data-density="compact"] .settings-panel,
+[data-density="compact"] .accounts-card,
+[data-density="compact"] .metric-card {
+  padding: 15px 17px;
+}
+
+[data-density="compact"] .nav-link {
+  min-height: 32px;
+}
+
 /* ---------- Accessibility ---------- */
 
 @media (prefers-reduced-motion: reduce) {
