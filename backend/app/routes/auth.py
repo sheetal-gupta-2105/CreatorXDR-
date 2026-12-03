@@ -14,6 +14,10 @@ from app.extensions import db, limiter
 from app.extensions.limiter import get_email_or_ip, is_401_response
 from app.models.user import User, EmailVerification
 
+from app.services.audit_service import (
+    compute_email_hmac,
+    record_audit_event_safe,
+)
 from app.services.auth_service import (
     check_otp_resend_allowed,
     consume_password_reset_token,
@@ -38,6 +42,48 @@ from app.utils.logging_utils import mask_email
 
 auth_bp = Blueprint("auth", __name__)
 logger = logging.getLogger(__name__)
+
+
+def _commit_audit() -> None:
+    """Commit pending savepoint audit rows without breaking the caller on failure."""
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Failed to commit audit event")
+
+
+def _record_login_failed(
+    email: str,
+    reason: str,
+    resource_id: str | None = None,
+) -> None:
+    metadata = {
+        "outcome": "FAILED",
+        "reason": reason,
+    }
+    email_hmac = compute_email_hmac(email)
+    if email_hmac:
+        metadata["email_hmac"] = email_hmac
+
+    record_audit_event_safe(
+        actor_id=None,
+        actor_role="ANONYMOUS",
+        event_type="LOGIN_FAILED",
+        resource_type="USER",
+        resource_id=resource_id,
+        metadata=metadata,
+    )
+    _commit_audit()
+
+
+def _verify_error_to_reason(error: str | None) -> str:
+    mapping = {
+        "Verification code already used.": "OTP_ALREADY_USED",
+        "Verification code expired.": "OTP_EXPIRED",
+        "Maximum verification attempts exceeded.": "OTP_MAX_ATTEMPTS",
+    }
+    return mapping.get(error or "", "OTP_INVALID")
 
 
 @auth_bp.post("/register")
@@ -119,6 +165,15 @@ def register():
     except Exception:
         current_app.logger.exception("Failed to dispatch verification email")
 
+    record_audit_event_safe(
+        actor_id=user.id,
+        actor_role=user.role,
+        event_type="REGISTER",
+        resource_type="USER",
+        resource_id=user.id,
+        metadata={"outcome": "SUCCESS"},
+    )
+    _commit_audit()
 
     return jsonify({
         "message": "Registration successful. Verify your email.",
@@ -137,6 +192,19 @@ def verify_email():
     code = str(data.get("code", "")).strip()
 
     if not email or len(code) != 6 or not code.isdigit():
+        metadata = {"outcome": "FAILED", "reason": "INVALID_REQUEST"}
+        email_hmac = compute_email_hmac(email)
+        if email_hmac:
+            metadata["email_hmac"] = email_hmac
+        record_audit_event_safe(
+            actor_id=None,
+            actor_role="ANONYMOUS",
+            event_type="EMAIL_VERIFICATION_FAILED",
+            resource_type="USER",
+            resource_id=None,
+            metadata=metadata,
+        )
+        _commit_audit()
         return jsonify({
             "error": "Invalid verification request."
         }), 400
@@ -144,6 +212,19 @@ def verify_email():
     user = User.query.filter_by(email=email).first()
 
     if not user:
+        metadata = {"outcome": "FAILED", "reason": "INVALID_REQUEST"}
+        email_hmac = compute_email_hmac(email)
+        if email_hmac:
+            metadata["email_hmac"] = email_hmac
+        record_audit_event_safe(
+            actor_id=None,
+            actor_role="ANONYMOUS",
+            event_type="EMAIL_VERIFICATION_FAILED",
+            resource_type="USER",
+            resource_id=None,
+            metadata=metadata,
+        )
+        _commit_audit()
         return jsonify({
             "error": "Invalid verification request."
         }), 400
@@ -161,6 +242,19 @@ def verify_email():
     )
 
     if not challenge:
+        record_audit_event_safe(
+            actor_id=None,
+            actor_role="ANONYMOUS",
+            event_type="EMAIL_VERIFICATION_FAILED",
+            resource_type="USER",
+            resource_id=user.id,
+            metadata={
+                "outcome": "FAILED",
+                "reason": "NO_ACTIVE_CHALLENGE",
+                "email_hmac": compute_email_hmac(email),
+            },
+        )
+        _commit_audit()
         return jsonify({
             "error": "No active verification code. Request a new one."
         }), 400
@@ -168,10 +262,31 @@ def verify_email():
     valid, error = verify_email_code(challenge, code)
 
     if not valid:
+        record_audit_event_safe(
+            actor_id=None,
+            actor_role="ANONYMOUS",
+            event_type="EMAIL_VERIFICATION_FAILED",
+            resource_type="USER",
+            resource_id=user.id,
+            metadata={
+                "outcome": "FAILED",
+                "reason": _verify_error_to_reason(error),
+                "email_hmac": compute_email_hmac(email),
+            },
+        )
+        _commit_audit()
         return jsonify({"error": error}), 400
 
     try:
         user.email_verified = True
+        record_audit_event_safe(
+            actor_id=user.id,
+            actor_role=user.role,
+            event_type="EMAIL_VERIFIED",
+            resource_type="USER",
+            resource_id=user.id,
+            metadata={"outcome": "SUCCESS", "method": "OTP"},
+        )
         db.session.commit()
 
     except Exception:
@@ -193,6 +308,7 @@ def verify_email():
 @limiter.limit(lambda: current_app.config.get("RATELIMIT_RESEND_OTP", "5 per hour"), key_func=get_email_or_ip)
 def resend_otp():
 
+    start_time = time.monotonic()
     data = request.get_json(silent=True) or {}
     email = str(data.get("email", "")).strip().lower()
 
@@ -221,6 +337,23 @@ def resend_otp():
             except Exception:
                 db.session.rollback()
                 current_app.logger.exception("Failed to resend verification OTP")
+
+    record_audit_event_safe(
+        actor_id=None,
+        actor_role="ANONYMOUS",
+        event_type="OTP_RESENT",
+        resource_type="USER",
+        resource_id=None,
+        metadata={
+            "outcome": "SUCCESS",
+            "email_hmac": compute_email_hmac(email),
+        },
+    )
+    _commit_audit()
+
+    elapsed = time.monotonic() - start_time
+    if elapsed < 0.05:
+        time.sleep(0.05 - elapsed)
 
     return jsonify(generic_response), 200
 
@@ -260,6 +393,19 @@ def forgot_password():
             db.session.rollback()
             current_app.logger.exception("Failed to dispatch password reset email")
 
+    record_audit_event_safe(
+        actor_id=None,
+        actor_role="ANONYMOUS",
+        event_type="PASSWORD_RESET_REQUESTED",
+        resource_type="USER",
+        resource_id=None,
+        metadata={
+            "outcome": "SUCCESS",
+            "email_hmac": compute_email_hmac(email),
+        },
+    )
+    _commit_audit()
+
     # Equalize response timing across existing and missing accounts.
     elapsed = time.monotonic() - start_time
     if elapsed < 0.05:
@@ -277,11 +423,29 @@ def reset_password():
     new_password = data["new_password"] if "new_password" in data else data.get("password", "")
 
     if not isinstance(raw_token, str) or not raw_token.strip():
+        record_audit_event_safe(
+            actor_id=None,
+            actor_role="ANONYMOUS",
+            event_type="PASSWORD_RESET_FAILED",
+            resource_type="USER",
+            resource_id=None,
+            metadata={"outcome": "FAILED", "reason": "INVALID_REQUEST"},
+        )
+        _commit_audit()
         return jsonify({
             "error": "A valid reset token is required."
         }), 400
 
     if not isinstance(new_password, str) or len(new_password) < 12:
+        record_audit_event_safe(
+            actor_id=None,
+            actor_role="ANONYMOUS",
+            event_type="PASSWORD_RESET_FAILED",
+            resource_type="USER",
+            resource_id=None,
+            metadata={"outcome": "FAILED", "reason": "INVALID_REQUEST"},
+        )
+        _commit_audit()
         return jsonify({
             "error": "Password must contain at least 12 characters."
         }), 400
@@ -296,6 +460,20 @@ def reset_password():
         }), 500
 
     if not success:
+        reason = (
+            "ACCOUNT_UNAVAILABLE"
+            if error == "Account is unavailable."
+            else "RESET_TOKEN_INVALID"
+        )
+        record_audit_event_safe(
+            actor_id=None,
+            actor_role="ANONYMOUS",
+            event_type="PASSWORD_RESET_FAILED",
+            resource_type="USER",
+            resource_id=None,
+            metadata={"outcome": "FAILED", "reason": reason},
+        )
+        _commit_audit()
         return jsonify({"error": error}), 400
 
     try:
@@ -305,6 +483,16 @@ def reset_password():
         )
     except Exception:
         current_app.logger.exception("Failed to dispatch password changed email")
+
+    record_audit_event_safe(
+        actor_id=user.id,
+        actor_role=user.role,
+        event_type="PASSWORD_RESET_COMPLETED",
+        resource_type="USER",
+        resource_id=user.id,
+        metadata={"outcome": "SUCCESS"},
+    )
+    _commit_audit()
 
     return jsonify({
         "message": "Password reset successfully. Please sign in with your new password."
@@ -327,6 +515,7 @@ def login():
 
     if not email or not isinstance(password, str):
         verify_dummy_password(password if isinstance(password, str) else "")
+        _record_login_failed(email, "INVALID_CREDENTIALS", resource_id=None)
         return jsonify({
             "error": "Invalid email or password."
         }), 401
@@ -335,21 +524,25 @@ def login():
 
     if not user:
         verify_dummy_password(password)
+        _record_login_failed(email, "INVALID_CREDENTIALS", resource_id=None)
         return jsonify({
             "error": "Invalid email or password."
         }), 401
 
     if not verify_password(user.password_hash, password):
+        _record_login_failed(email, "INVALID_CREDENTIALS", resource_id=user.id)
         return jsonify({
             "error": "Invalid email or password."
         }), 401
 
     if user.account_status != "ACTIVE":
+        _record_login_failed(email, "INACTIVE_ACCOUNT", resource_id=user.id)
         return jsonify({
             "error": "Account is unavailable."
         }), 403
 
     if not user.email_verified:
+        _record_login_failed(email, "EMAIL_UNVERIFIED", resource_id=user.id)
         return jsonify({
             "error": "Email verification required."
         }), 403
@@ -362,6 +555,16 @@ def login():
         return jsonify({
             "error": "Login could not be completed."
         }), 500
+
+    record_audit_event_safe(
+        actor_id=user.id,
+        actor_role=user.role,
+        event_type="LOGIN_SUCCEEDED",
+        resource_type="USER",
+        resource_id=user.id,
+        metadata={"outcome": "SUCCESS", "method": "PASSWORD"},
+    )
+    _commit_audit()
 
     return jsonify({
         "message": "Login successful.",
@@ -421,6 +624,25 @@ def logout():
                     revoke_refresh_family(family_id)
         except Exception:
             pass
+
+    user = db.session.get(User, user_id)
+    actor_role = (
+        user.role
+        if user and user.role in {"ADMIN", "CREATOR"}
+        else jwt_data.get("role", "CREATOR")
+    )
+    if actor_role not in {"ADMIN", "CREATOR"}:
+        actor_role = "CREATOR"
+
+    record_audit_event_safe(
+        actor_id=user_id,
+        actor_role=actor_role,
+        event_type="LOGOUT",
+        resource_type="USER",
+        resource_id=user_id,
+        metadata={"outcome": "SUCCESS"},
+    )
+    _commit_audit()
 
     return jsonify({
         "message": "Logged out successfully."

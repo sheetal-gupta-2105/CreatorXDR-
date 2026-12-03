@@ -25,6 +25,7 @@ from app.services.ocr_service import (
     OCRProcessingError,
     process_submission_ocr,
 )
+from app.services.audit_service import record_audit_event_safe
 
 verification_bp = Blueprint("verification", __name__)
 logger = logging.getLogger(__name__)
@@ -160,6 +161,20 @@ def upload_document():
                 quarantine_reason=exc.reason_code,
             )
             db.session.add(quarantined_submission)
+            db.session.flush()
+            record_audit_event_safe(
+                actor_id=user.id,
+                actor_role=user.role,
+                event_type="DOCUMENT_QUARANTINED",
+                resource_type="VERIFICATION_SUBMISSION",
+                resource_id=quarantined_submission.id,
+                submission_id=quarantined_submission.id,
+                metadata={
+                    "outcome": "QUARANTINED",
+                    "reason": exc.reason_code,
+                    "document_type": document_type,
+                },
+            )
             db.session.commit()
         except Exception:
             db.session.rollback()
@@ -204,6 +219,20 @@ def upload_document():
         )
 
         db.session.add(submission)
+        db.session.flush()
+        record_audit_event_safe(
+            actor_id=user.id,
+            actor_role=user.role,
+            event_type="DOCUMENT_UPLOADED",
+            resource_type="VERIFICATION_SUBMISSION",
+            resource_id=submission.id,
+            submission_id=submission.id,
+            metadata={
+                "outcome": "SUCCESS",
+                "document_type": document_type,
+                "status": submission.status,
+            },
+        )
         db.session.commit()
 
     except Exception:

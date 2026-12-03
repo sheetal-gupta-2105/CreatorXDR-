@@ -23,6 +23,7 @@ from app.models.user import (
     RefreshToken,
     User,
 )
+from app.services.audit_service import record_audit_event
 
 logger = logging.getLogger(__name__)
 
@@ -293,6 +294,23 @@ def rotate_refresh_token(jti: str) -> tuple[bool, Optional[str], Optional[str], 
             family_id=token_row.family_id,
             revoked_at=None,
         ).update({"revoked_at": now}, synchronize_session=False)
+        reused_user = db.session.get(User, token_row.user_id)
+        actor_role = (
+            reused_user.role
+            if reused_user and reused_user.role in {"ADMIN", "CREATOR"}
+            else "CREATOR"
+        )
+        record_audit_event(
+            actor_id=token_row.user_id,
+            actor_role=actor_role,
+            event_type="REFRESH_TOKEN_REUSE_DETECTED",
+            resource_type="USER",
+            resource_id=token_row.user_id,
+            metadata={
+                "outcome": "REUSE_DETECTED",
+                "method": "REFRESH_TOKEN",
+            },
+        )
         db.session.commit()
         return False, None, None, "Refresh token reuse detected.", 401
 
