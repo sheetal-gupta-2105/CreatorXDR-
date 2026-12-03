@@ -47,6 +47,7 @@ import IdentityPage from './pages/IdentityPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import { useAuth } from './context/AuthContext'
+import { useDemo } from './context/DemoContext'
 import { useTheme } from './context/ThemeContext'
 import './App.css'
 
@@ -140,6 +141,7 @@ function Sidebar({
   onClose: () => void
 }) {
   const { logout, user } = useAuth()
+  const { demoMode, demoFullName } = useDemo()
 
   const canPollThreats =
     user?.role?.toUpperCase() === 'CREATOR' && Boolean(user.email_verified)
@@ -191,7 +193,7 @@ function Sidebar({
   const isAdmin = user?.role?.toUpperCase() === 'ADMIN'
 
   const displayName = getDisplayName(
-    user?.full_name,
+    demoMode && demoFullName ? demoFullName : user?.full_name,
     user?.email,
   )
 
@@ -399,10 +401,11 @@ function Topbar({
     useState(false)
 
   const { user } = useAuth()
+  const { demoMode, demoFullName } = useDemo()
   const { resolvedTheme, toggleTheme } = useTheme()
 
   const displayName = getDisplayName(
-    user?.full_name,
+    demoMode && demoFullName ? demoFullName : user?.full_name,
     user?.email,
   )
 
@@ -428,6 +431,12 @@ function Topbar({
       </div>
 
       <div className="topbar-actions">
+        {demoMode && (
+          <span className="demo-topbar-badge" title="Client-side demo simulation active">
+            Demo data
+          </span>
+        )}
+
         <div className="system-status">
           <span className="status-dot" />
           Systems operational

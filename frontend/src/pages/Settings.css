@@ -280,6 +280,39 @@
   cursor: not-allowed;
 }
 
+.settings-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 46px;
+  height: 26px;
+  padding: 2px;
+  background: var(--cx-border-strong);
+  border: 1px solid var(--cx-border);
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.settings-switch.on {
+  background: var(--cx-primary);
+  border-color: var(--cx-primary);
+}
+
+.settings-switch-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--cx-text-on-dark);
+  transform: translateX(0);
+  transition: transform 150ms ease;
+}
+
+.settings-switch.on .settings-switch-thumb {
+  transform: translateX(20px);
+}
+
 @media (max-width: 960px) {
   .settings-page {
     padding: 24px 20px 36px;

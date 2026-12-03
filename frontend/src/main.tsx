@@ -5,6 +5,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 
 import App from './App'
 import { AuthProvider, useAuth } from './context/AuthContext'
+import { DemoProvider } from './context/DemoContext'
 import { ThemeProvider } from './context/ThemeContext'
 import AuthPage from './pages/AuthPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
@@ -43,9 +44,11 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <ThemeProvider>
-        <AuthProvider>
-          <AuthGate />
-        </AuthProvider>
+        <DemoProvider>
+          <AuthProvider>
+            <AuthGate />
+          </AuthProvider>
+        </DemoProvider>
       </ThemeProvider>
     </BrowserRouter>
   </StrictMode>,

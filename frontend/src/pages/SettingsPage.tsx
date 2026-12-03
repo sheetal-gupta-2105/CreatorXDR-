@@ -4,6 +4,7 @@ import {
   LogOut,
   Monitor,
   Moon,
+  RotateCcw,
   Settings as SettingsIcon,
   ShieldCheck,
   Smartphone,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react'
 
 import { useAuth } from '../context/AuthContext'
+import { useDemo } from '../context/DemoContext'
 import { useTheme, type ThemeMode } from '../context/ThemeContext'
 
 import './Settings.css'
@@ -23,6 +25,7 @@ const THEME_OPTIONS: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
 
 function SettingsPage() {
   const { user, logout } = useAuth()
+  const { demoMode, setDemoMode, resetDemoData, showToast } = useDemo()
   const { themeMode, resolvedTheme, setThemeMode, toggleTheme } = useTheme()
 
   return (
@@ -210,6 +213,65 @@ function SettingsPage() {
                   Configure
                 </button>
               </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="settings-panel settings-panel-wide">
+          <div className="settings-panel-heading">
+            <div>
+              <h2>Demo</h2>
+              <p>
+                Control client-side demo simulations. Demo data stays in your
+                browser and is never sent to the backend.
+              </p>
+            </div>
+          </div>
+
+          <div className="settings-security-list">
+            <div className="settings-security-row">
+              <div>
+                <strong>Demo mode</strong>
+                <p>
+                  Enable interactive client-side simulations for Connected
+                  accounts, local profile/notification settings, and sample
+                  sessions.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={demoMode}
+                aria-label="Toggle demo mode"
+                className={`settings-switch ${demoMode ? 'on' : ''}`}
+                onClick={() => {
+                  const next = !demoMode
+                  setDemoMode(next)
+                  showToast(next ? 'Demo mode enabled.' : 'Demo mode disabled.')
+                }}
+              >
+                <span className="settings-switch-thumb" />
+              </button>
+            </div>
+
+            <div className="settings-security-row">
+              <div>
+                <strong>Reset demo data</strong>
+                <p>
+                  Restore connected accounts, local profile overrides,
+                  notification toggles, and demo sessions to their defaults.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="settings-quick-toggle"
+                onClick={resetDemoData}
+              >
+                <RotateCcw size={14} />
+                Reset demo data
+              </button>
             </div>
           </div>
         </section>
