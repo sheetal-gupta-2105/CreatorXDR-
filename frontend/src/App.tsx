@@ -21,10 +21,12 @@ import {
   LayoutDashboard,
   LockKeyhole,
   Menu,
+  Moon,
   Settings,
   Shield,
   ShieldCheck,
   ShieldAlert,
+  Sun,
   Users,
   X,
   FileClock,
@@ -43,6 +45,7 @@ import IdentityPage from './pages/IdentityPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import { useAuth } from './context/AuthContext'
+import { useTheme } from './context/ThemeContext'
 import './App.css'
 
 type NavigationItem = {
@@ -394,6 +397,7 @@ function Topbar({
     useState(false)
 
   const { user } = useAuth()
+  const { resolvedTheme, toggleTheme } = useTheme()
 
   const displayName = getDisplayName(
     user?.full_name,
@@ -426,6 +430,24 @@ function Topbar({
           <span className="status-dot" />
           Systems operational
         </div>
+
+        <button
+          type="button"
+          className="icon-button theme-toggle-button"
+          onClick={toggleTheme}
+          aria-label={
+            resolvedTheme === 'dark'
+              ? 'Switch to light theme'
+              : 'Switch to dark theme'
+          }
+          title={
+            resolvedTheme === 'dark'
+              ? 'Switch to light theme'
+              : 'Switch to dark theme'
+          }
+        >
+          {resolvedTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+        </button>
 
         <div className="notification-wrapper">
           <button

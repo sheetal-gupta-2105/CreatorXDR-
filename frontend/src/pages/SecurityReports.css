@@ -3,7 +3,7 @@
   max-width: 1500px;
   margin: 0 auto;
   padding: 34px 36px 48px;
-  color: #1d1d1f;
+  color: var(--cx-text);
 }
 
 .reports-header {
@@ -19,14 +19,14 @@
   align-items: center;
   gap: 7px;
   margin-bottom: 13px;
-  color: #77777d;
+  color: var(--cx-text-secondary);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.2px;
 }
 
 .reports-eyebrow svg {
-  color: #0066cc;
+  color: var(--cx-primary);
 }
 
 .reports-header h1 {
@@ -37,13 +37,13 @@
 }
 
 .reports-header h1 span {
-  color: #0066cc;
+  color: var(--cx-primary);
 }
 
 .reports-header p {
   max-width: 580px;
   margin: 9px 0 0;
-  color: #77777d;
+  color: var(--cx-text-secondary);
   font-size: 13px;
   line-height: 1.65;
 }
@@ -68,19 +68,19 @@
 }
 
 .reports-refresh {
-  color: #333338;
-  background: #fff;
-  border: 1px solid #e5e5ea;
+  color: var(--cx-text);
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border);
 }
 
 .reports-export {
-  color: #fff;
-  background: #0066cc;
-  border: 1px solid #0066cc;
+  color: var(--cx-text-on-dark);
+  background: var(--cx-primary);
+  border: 1px solid var(--cx-primary);
 }
 
 .reports-export:hover:not(:disabled) {
-  background: #0056b3;
+  background: var(--cx-primary-focus);
 }
 
 .reports-export:disabled {
@@ -95,8 +95,8 @@
   gap: 15px;
   margin-bottom: 17px;
   padding: 13px 15px;
-  background: #fff;
-  border: 1px solid #e8e8ed;
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border);
   border-radius: 10px;
 }
 
@@ -104,21 +104,21 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #66666c;
+  color: var(--cx-text-muted);
   font-size: 12px;
   font-weight: 600;
 }
 
 .reports-toolbar svg {
-  color: #0066cc;
+  color: var(--cx-primary);
 }
 
 .reports-toolbar select {
   min-height: 34px;
   padding: 0 10px;
-  color: #333338;
-  background: #fafafc;
-  border: 1px solid #e4e4e9;
+  color: var(--cx-text);
+  background: var(--cx-pearl);
+  border: 1px solid var(--cx-border);
   border-radius: 7px;
   font-family: inherit;
   font-size: 11px;
@@ -137,8 +137,8 @@
   flex-direction: column;
   align-items: flex-start;
   padding: 16px;
-  background: #fff;
-  border: 1px solid #e8e8ed;
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border);
   border-radius: 11px;
 }
 
@@ -148,19 +148,19 @@
   height: 34px;
   place-items: center;
   margin-bottom: 10px;
-  color: #0066cc;
-  background: #edf5ff;
+  color: var(--cx-primary);
+  background: var(--cx-primary-soft);
   border-radius: 9px;
 }
 
 .reports-metric-label {
-  color: #77777d;
+  color: var(--cx-text-secondary);
   font-size: 11px;
 }
 
 .reports-metric strong {
   margin-top: 5px;
-  color: #1d1d1f;
+  color: var(--cx-text);
   font-size: 25px;
   font-weight: 720;
   letter-spacing: -0.8px;
@@ -168,7 +168,7 @@
 
 .reports-metric small {
   margin-top: 5px;
-  color: #96969b;
+  color: var(--cx-text-secondary);
   font-size: 10px;
 }
 
@@ -182,8 +182,8 @@
 .reports-panel {
   min-width: 0;
   overflow: hidden;
-  background: #fff;
-  border: 1px solid #e8e8ed;
+  background: var(--cx-surface);
+  border: 1px solid var(--cx-border);
   border-radius: 12px;
 }
 
@@ -193,7 +193,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 19px 20px;
-  border-bottom: 1px solid #eeeeF1;
+  border-bottom: 1px solid var(--cx-badge-bg);
 }
 
 .reports-panel-heading h2 {
@@ -205,7 +205,7 @@
 
 .reports-panel-heading p {
   margin: 5px 0 0;
-  color: #85858b;
+  color: var(--cx-text-secondary);
   font-size: 11px;
 }
 
@@ -221,13 +221,13 @@
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
-  color: #55555b;
+  color: var(--cx-text-muted);
   font-size: 11px;
 }
 
 .reports-bar-label strong {
   margin-left: auto;
-  color: #252529;
+  color: var(--cx-text);
 }
 
 .reports-dot {
@@ -239,7 +239,7 @@
 .reports-bar-track {
   height: 8px;
   overflow: hidden;
-  background: #f0f0f3;
+  background: var(--cx-surface-hover);
   border-radius: 10px;
 }
 
@@ -275,8 +275,8 @@
   align-items: center;
   justify-content: space-between;
   min-height: 43px;
-  color: #626268;
-  border-bottom: 1px solid #f0f0f2;
+  color: var(--cx-text-muted);
+  border-bottom: 1px solid var(--cx-surface-hover);
   font-size: 12px;
 }
 
@@ -285,14 +285,14 @@
 }
 
 .reports-status-row strong {
-  color: #252529;
+  color: var(--cx-text);
   font-weight: 680;
 }
 
 .reports-count {
   padding: 6px 9px;
-  color: #0066cc;
-  background: #edf5ff;
+  color: var(--cx-primary);
+  background: var(--cx-primary-soft);
   border-radius: 6px;
   font-size: 10px;
   font-weight: 650;
@@ -311,7 +311,7 @@
 
 .reports-table th {
   padding: 12px 15px;
-  color: #89898f;
+  color: var(--cx-text-secondary);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.5px;
@@ -321,24 +321,24 @@
 
 .reports-table td {
   padding: 14px 15px;
-  color: #55555b;
-  border-top: 1px solid #f0f0f2;
+  color: var(--cx-text-muted);
+  border-top: 1px solid var(--cx-surface-hover);
   font-size: 11px;
   white-space: nowrap;
 }
 
 .reports-table tbody tr:hover {
-  background: #fafafc;
+  background: var(--cx-pearl);
 }
 
 .reports-table td strong {
-  color: #252529;
+  color: var(--cx-text);
 }
 
 .reports-risk-pill {
   display: inline-flex;
   padding: 5px 8px;
-  color: #fff;
+  color: var(--cx-text-on-dark);
   border-radius: 5px;
   font-size: 9px;
   font-weight: 700;
@@ -367,7 +367,7 @@
   justify-content: center;
   flex-direction: column;
   gap: 9px;
-  color: #85858b;
+  color: var(--cx-text-secondary);
   font-size: 11px;
 }
 
@@ -376,13 +376,13 @@
 }
 
 .reports-empty strong {
-  color: #333338;
+  color: var(--cx-text);
   font-size: 13px;
 }
 
 .reports-footer {
   margin-top: 15px;
-  color: #929299;
+  color: var(--cx-text-secondary);
   font-size: 10px;
   line-height: 1.6;
 }
@@ -393,7 +393,7 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  color: #77777d;
+  color: var(--cx-text-secondary);
   font-size: 13px;
 }
 
@@ -408,7 +408,7 @@
   justify-content: center;
   flex-direction: column;
   gap: 10px;
-  color: #77777d;
+  color: var(--cx-text-secondary);
   text-align: center;
 }
 
@@ -418,7 +418,7 @@
 
 .reports-error h2 {
   margin: 0;
-  color: #1d1d1f;
+  color: var(--cx-text);
   font-size: 18px;
 }
 
@@ -428,8 +428,8 @@
 
 .reports-error button {
   padding: 9px 15px;
-  color: #fff;
-  background: #0066cc;
+  color: var(--cx-text-on-dark);
+  background: var(--cx-primary);
   border: 0;
   border-radius: 7px;
   cursor: pointer;
