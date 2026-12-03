@@ -7,6 +7,7 @@ import AdminBlockchainPage from './pages/AdminBlockchainPage'
 import { getThreatDetections } from './services/threatApi'
 import AuditTrailPage from './pages/AuditTrailPage'
 import SecurityReportsPage from './pages/SecurityReportsPage'
+import SettingsPage from './pages/SettingsPage'
 import {
   Activity,
   AlertTriangle,
@@ -1308,9 +1309,7 @@ function WorkspaceLayout() {
 
           <Route
             path="/settings"
-            element={
-              <PlaceholderPage title="Settings" />
-            }
+            element={<SettingsPage />}
           />
 
           <Route
