@@ -42,6 +42,7 @@ import {
   Route,
   Routes,
   useLocation,
+  useNavigate,
 } from 'react-router-dom'
 import IdentityPage from './pages/IdentityPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
@@ -576,6 +577,7 @@ function MetricCard({
 }
 
 function SecurityScore() {
+  const navigate = useNavigate()
   return (
     <section className="panel score-panel">
       <div className="panel-heading">
@@ -638,8 +640,9 @@ function SecurityScore() {
           </p>
 
           <button
+            type="button"
             className="text-action"
-            onClick={() => window.location.assign('/reports')}
+            onClick={() => navigate('/reports')}
           >
             View security report <ArrowRight size={15} />
           </button>
@@ -676,6 +679,7 @@ function SecurityScore() {
 }
 
 function ActivityPanel() {
+  const navigate = useNavigate()
   const events = [
     {
       icon: ShieldCheck,
@@ -684,6 +688,7 @@ function ActivityPanel() {
       description: 'Your verification profile is ready to be completed.',
       time: 'Getting started',
       status: 'INFO',
+      to: '/identity',
     },
     {
       icon: LockKeyhole,
@@ -692,6 +697,7 @@ function ActivityPanel() {
       description: 'Local account security services are available.',
       time: 'Getting started',
       status: 'INFO',
+      to: '/audit',
     },
     {
       icon: AlertTriangle,
@@ -700,6 +706,7 @@ function ActivityPanel() {
       description: 'Illustrative event. No URL has been analyzed.',
       time: 'Demo event',
       status: 'DEMO',
+      to: '/threats',
     },
   ]
 
@@ -719,7 +726,12 @@ function ActivityPanel() {
           const Icon = event.icon
 
           return (
-            <div className="activity-item" key={event.title}>
+            <button
+              type="button"
+              className="activity-item activity-item-button"
+              key={event.title}
+              onClick={() => navigate(event.to)}
+            >
               <div className={`activity-icon ${event.tone}`}>
                 <Icon size={17} />
               </div>
@@ -737,14 +749,15 @@ function ActivityPanel() {
               >
                 {event.status}
               </span>
-            </div>
+            </button>
           )
         })}
       </div>
 
       <button
+        type="button"
         className="panel-footer-action"
-        onClick={() => window.location.assign('/audit')}
+        onClick={() => navigate('/audit')}
       >
         View activity history <ArrowRight size={15} />
       </button>
@@ -820,6 +833,7 @@ function SetupPanel() {
 
 function Dashboard() {
   const { user } = useAuth()
+  const navigate = useNavigate()
 
   const hour = new Date().getHours()
 
@@ -929,7 +943,11 @@ function Dashboard() {
           </div>
 
           <div className="toolkit-list">
-            <div className="toolkit-item">
+            <button
+              type="button"
+              className="toolkit-item toolkit-item-button"
+              onClick={() => navigate('/threats')}
+            >
               <div className="toolkit-icon toolkit-blue">
                 <ScanSearch size={17} />
               </div>
@@ -940,9 +958,13 @@ function Dashboard() {
               </div>
 
               <span className="toolkit-state">AVAILABLE</span>
-            </div>
+            </button>
 
-            <div className="toolkit-item">
+            <button
+              type="button"
+              className="toolkit-item toolkit-item-button"
+              onClick={() => navigate('/identity')}
+            >
               <div className="toolkit-icon toolkit-violet">
                 <Fingerprint size={17} />
               </div>
@@ -953,9 +975,13 @@ function Dashboard() {
               </div>
 
               <span className="toolkit-state">SETUP</span>
-            </div>
+            </button>
 
-            <div className="toolkit-item">
+            <button
+              type="button"
+              className="toolkit-item toolkit-item-button"
+              onClick={() => navigate('/reports')}
+            >
               <div className="toolkit-icon toolkit-amber">
                 <Users size={17} />
               </div>
@@ -966,7 +992,7 @@ function Dashboard() {
               </div>
 
               <span className="toolkit-state">SETUP</span>
-            </div>
+            </button>
           </div>
 
           <div className="protection-footnote">

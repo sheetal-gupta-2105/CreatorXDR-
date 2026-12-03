@@ -1209,6 +1209,28 @@
   border-bottom: 0;
 }
 
+.activity-item-button,
+.toolkit-item-button {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 9px;
+  transition: background 150ms ease;
+}
+
+.activity-item-button {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.activity-item-button:hover,
+.toolkit-item-button:hover {
+  background: var(--cx-surface-muted);
+}
+
 .activity-icon {
   display: grid;
   width: 33px;
