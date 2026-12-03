@@ -48,7 +48,7 @@ import IdentityPage from './pages/IdentityPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import { useAuth } from './context/AuthContext'
-import { useDemo } from './context/DemoContext'
+import { useDataMode } from './context/DataModeContext'
 import { useTheme } from './context/ThemeContext'
 import './App.css'
 
@@ -142,7 +142,7 @@ function Sidebar({
   onClose: () => void
 }) {
   const { logout, user } = useAuth()
-  const { demoMode, demoFullName } = useDemo()
+  const { isDemo, demoFullName } = useDataMode()
 
   const canPollThreats =
     user?.role?.toUpperCase() === 'CREATOR' && Boolean(user.email_verified)
@@ -194,7 +194,7 @@ function Sidebar({
   const isAdmin = user?.role?.toUpperCase() === 'ADMIN'
 
   const displayName = getDisplayName(
-    demoMode && demoFullName ? demoFullName : user?.full_name,
+    isDemo && demoFullName ? demoFullName : user?.full_name,
     user?.email,
   )
 
@@ -402,11 +402,11 @@ function Topbar({
     useState(false)
 
   const { user } = useAuth()
-  const { demoMode, demoFullName } = useDemo()
+  const { mode, isDemo, setMode, demoFullName } = useDataMode()
   const { resolvedTheme, toggleTheme } = useTheme()
 
   const displayName = getDisplayName(
-    demoMode && demoFullName ? demoFullName : user?.full_name,
+    isDemo && demoFullName ? demoFullName : user?.full_name,
     user?.email,
   )
 
@@ -432,11 +432,30 @@ function Topbar({
       </div>
 
       <div className="topbar-actions">
-        {demoMode && (
-          <span className="demo-topbar-badge" title="Client-side demo simulation active">
-            Demo data
-          </span>
-        )}
+        <div
+          className="data-mode-toggle"
+          role="group"
+          aria-label="Data mode"
+        >
+          <button
+            type="button"
+            className={`data-mode-option ${mode === 'live' ? 'active' : ''}`}
+            aria-pressed={mode === 'live'}
+            onClick={() => setMode('live')}
+          >
+            <span className="data-mode-dot data-mode-dot-live" aria-hidden="true" />
+            <span>Live</span>
+          </button>
+          <button
+            type="button"
+            className={`data-mode-option ${mode === 'demo' ? 'active' : ''}`}
+            aria-pressed={mode === 'demo'}
+            onClick={() => setMode('demo')}
+          >
+            <span className="data-mode-dot data-mode-dot-demo" aria-hidden="true" />
+            <span>Demo</span>
+          </button>
+        </div>
 
         <div className="system-status">
           <span className="status-dot" />
@@ -680,6 +699,7 @@ function SecurityScore() {
 
 function ActivityPanel() {
   const navigate = useNavigate()
+  const { isDemo } = useDataMode()
   const events = [
     {
       icon: ShieldCheck,
@@ -725,7 +745,7 @@ function ActivityPanel() {
         {events.map((event, index) => {
           const Icon = event.icon
 
-          return (
+          return isDemo ? (
             <button
               type="button"
               className="activity-item activity-item-button"
@@ -750,6 +770,26 @@ function ActivityPanel() {
                 {event.status}
               </span>
             </button>
+          ) : (
+            <div className="activity-item" key={event.title}>
+              <div className={`activity-icon ${event.tone}`}>
+                <Icon size={17} />
+              </div>
+
+              <div className="activity-copy">
+                <strong>{event.title}</strong>
+                <p>{event.description}</p>
+                <span>{event.time}</span>
+              </div>
+
+              <span
+                className={`activity-status ${
+                  index === 2 ? 'activity-demo' : ''
+                }`}
+              >
+                {event.status}
+              </span>
+            </div>
           )
         })}
       </div>
@@ -833,6 +873,7 @@ function SetupPanel() {
 
 function Dashboard() {
   const { user } = useAuth()
+  const { isDemo } = useDataMode()
   const navigate = useNavigate()
 
   const hour = new Date().getHours()
@@ -943,56 +984,101 @@ function Dashboard() {
           </div>
 
           <div className="toolkit-list">
-            <button
-              type="button"
-              className="toolkit-item toolkit-item-button"
-              onClick={() => navigate('/threats')}
-            >
-              <div className="toolkit-icon toolkit-blue">
-                <ScanSearch size={17} />
-              </div>
+            {isDemo ? (
+              <>
+                <button
+                  type="button"
+                  className="toolkit-item toolkit-item-button"
+                  onClick={() => navigate('/threats')}
+                >
+                  <div className="toolkit-icon toolkit-blue">
+                    <ScanSearch size={17} />
+                  </div>
 
-              <div>
-                <strong>Phishing analysis</strong>
-                <span>Inspect suspicious links</span>
-              </div>
+                  <div>
+                    <strong>Phishing analysis</strong>
+                    <span>Inspect suspicious links</span>
+                  </div>
 
-              <span className="toolkit-state">AVAILABLE</span>
-            </button>
+                  <span className="toolkit-state">AVAILABLE</span>
+                </button>
 
-            <button
-              type="button"
-              className="toolkit-item toolkit-item-button"
-              onClick={() => navigate('/identity')}
-            >
-              <div className="toolkit-icon toolkit-violet">
-                <Fingerprint size={17} />
-              </div>
+                <button
+                  type="button"
+                  className="toolkit-item toolkit-item-button"
+                  onClick={() => navigate('/identity')}
+                >
+                  <div className="toolkit-icon toolkit-violet">
+                    <Fingerprint size={17} />
+                  </div>
 
-              <div>
-                <strong>Identity verification</strong>
-                <span>Establish your creator identity</span>
-              </div>
+                  <div>
+                    <strong>Identity verification</strong>
+                    <span>Establish your creator identity</span>
+                  </div>
 
-              <span className="toolkit-state">SETUP</span>
-            </button>
+                  <span className="toolkit-state">SETUP</span>
+                </button>
 
-            <button
-              type="button"
-              className="toolkit-item toolkit-item-button"
-              onClick={() => navigate('/reports')}
-            >
-              <div className="toolkit-icon toolkit-amber">
-                <Users size={17} />
-              </div>
+                <button
+                  type="button"
+                  className="toolkit-item toolkit-item-button"
+                  onClick={() => navigate('/reports')}
+                >
+                  <div className="toolkit-icon toolkit-amber">
+                    <Users size={17} />
+                  </div>
 
-              <div>
-                <strong>Impersonation reports</strong>
-                <span>Review suspicious profiles</span>
-              </div>
+                  <div>
+                    <strong>Impersonation reports</strong>
+                    <span>Review suspicious profiles</span>
+                  </div>
 
-              <span className="toolkit-state">SETUP</span>
-            </button>
+                  <span className="toolkit-state">SETUP</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="toolkit-item">
+                  <div className="toolkit-icon toolkit-blue">
+                    <ScanSearch size={17} />
+                  </div>
+
+                  <div>
+                    <strong>Phishing analysis</strong>
+                    <span>Inspect suspicious links</span>
+                  </div>
+
+                  <span className="toolkit-state">AVAILABLE</span>
+                </div>
+
+                <div className="toolkit-item">
+                  <div className="toolkit-icon toolkit-violet">
+                    <Fingerprint size={17} />
+                  </div>
+
+                  <div>
+                    <strong>Identity verification</strong>
+                    <span>Establish your creator identity</span>
+                  </div>
+
+                  <span className="toolkit-state">SETUP</span>
+                </div>
+
+                <div className="toolkit-item">
+                  <div className="toolkit-icon toolkit-amber">
+                    <Users size={17} />
+                  </div>
+
+                  <div>
+                    <strong>Impersonation reports</strong>
+                    <span>Review suspicious profiles</span>
+                  </div>
+
+                  <span className="toolkit-state">SETUP</span>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="protection-footnote">
@@ -1213,6 +1299,7 @@ function WorkspaceLayout() {
   const location = useLocation()
 
   const { user } = useAuth()
+  const { isDemo } = useDataMode()
 
   useEffect(() => {
     if (!mobileOpen) {
@@ -1276,6 +1363,18 @@ function WorkspaceLayout() {
           desktopOpen={desktopOpen}
           onMenuClick={handleOpenSidebar}
         />
+
+        {isDemo && (
+          <div className="demo-session-banner" role="status">
+            <span
+              className="data-mode-dot data-mode-dot-demo"
+              aria-hidden="true"
+            />
+            <span>
+              Demo session: simulated data, not saved to your account
+            </span>
+          </div>
+        )}
 
         <Routes>
           <Route

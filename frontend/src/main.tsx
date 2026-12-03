@@ -5,7 +5,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 
 import App from './App'
 import { AuthProvider, useAuth } from './context/AuthContext'
-import { DemoProvider } from './context/DemoContext'
+import { DataModeProvider } from './context/DataModeContext'
 import { ThemeProvider } from './context/ThemeContext'
 import ToastContainer from './components/Toast'
 import AuthPage from './pages/AuthPage'
@@ -45,12 +45,12 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <ThemeProvider>
-        <DemoProvider>
-          <AuthProvider>
+        <AuthProvider>
+          <DataModeProvider>
             <AuthGate />
             <ToastContainer />
-          </AuthProvider>
-        </DemoProvider>
+          </DataModeProvider>
+        </AuthProvider>
       </ThemeProvider>
     </BrowserRouter>
   </StrictMode>,
