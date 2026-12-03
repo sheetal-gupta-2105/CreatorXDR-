@@ -8,6 +8,7 @@ import { getThreatDetections } from './services/threatApi'
 import AuditTrailPage from './pages/AuditTrailPage'
 import SecurityReportsPage from './pages/SecurityReportsPage'
 import SettingsPage from './pages/SettingsPage'
+import ConnectedAccountsPage from './pages/ConnectedAccountsPage'
 import {
   Activity,
   AlertTriangle,
@@ -1276,9 +1277,7 @@ function WorkspaceLayout() {
 
           <Route
             path="/accounts"
-            element={
-              <PlaceholderPage title="Connected accounts" />
-            }
+            element={<ConnectedAccountsPage />}
           />
 
           <Route
