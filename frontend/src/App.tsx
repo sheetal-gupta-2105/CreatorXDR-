@@ -126,9 +126,11 @@ function getInitials(name: string): string {
 }
 
 function Sidebar({
+  desktopOpen,
   mobileOpen,
   onClose,
 }: {
+  desktopOpen: boolean
   mobileOpen: boolean
   onClose: () => void
 }) {
@@ -223,13 +225,16 @@ function Sidebar({
             </span>
           </div>
 
-          <button
-            className="icon-button sidebar-close"
-            onClick={onClose}
-            aria-label="Close navigation"
-          >
-            <X size={19} />
-          </button>
+          {(desktopOpen || mobileOpen) && (
+            <button
+              type="button"
+              className="icon-button sidebar-close"
+              onClick={onClose}
+              aria-label="Close navigation"
+            >
+              <X size={19} />
+            </button>
+          )}
         </div>
 
         <div className="workspace-switcher">
@@ -378,9 +383,11 @@ function MoreIcon() {
 
 function Topbar({
   currentPage,
+  desktopOpen,
   onMenuClick,
 }: {
   currentPage: string
+  desktopOpen: boolean
   onMenuClick: () => void
 }) {
   const [notificationsOpen, setNotificationsOpen] =
@@ -399,7 +406,8 @@ function Topbar({
     <header className="topbar">
       <div className="topbar-left">
         <button
-          className="icon-button mobile-menu-button"
+          type="button"
+          className={`icon-button mobile-menu-button ${!desktopOpen ? 'desktop-menu-visible' : ''}`}
           onClick={onMenuClick}
           aria-label="Open navigation"
         >
@@ -1140,11 +1148,45 @@ function CompleteProfile() {
 }
 
 function WorkspaceLayout() {
+  const [desktopOpen, setDesktopOpen] = useState(true)
   const [mobileOpen, setMobileOpen] = useState(false)
 
   const location = useLocation()
 
   const { user } = useAuth()
+
+  useEffect(() => {
+    if (!mobileOpen) {
+      return
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileOpen(false)
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [mobileOpen])
+
+  const handleCloseSidebar = () => {
+    if (window.matchMedia('(max-width: 900px)').matches) {
+      setMobileOpen(false)
+    } else {
+      setDesktopOpen(false)
+    }
+  }
+
+  const handleOpenSidebar = () => {
+    if (window.matchMedia('(max-width: 900px)').matches) {
+      setMobileOpen(true)
+    } else {
+      setDesktopOpen(true)
+    }
+  }
 
   const isEligibleCreator =
     user?.role?.toUpperCase() === 'CREATOR' && Boolean(user.email_verified)
@@ -1162,16 +1204,18 @@ function WorkspaceLayout() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${!desktopOpen ? 'app-shell-sidebar-collapsed' : ''}`}>
       <Sidebar
+        desktopOpen={desktopOpen}
         mobileOpen={mobileOpen}
-        onClose={() => setMobileOpen(false)}
+        onClose={handleCloseSidebar}
       />
 
       <main className="main-area">
         <Topbar
           currentPage={currentPage}
-          onMenuClick={() => setMobileOpen(true)}
+          desktopOpen={desktopOpen}
+          onMenuClick={handleOpenSidebar}
         />
 
         <Routes>

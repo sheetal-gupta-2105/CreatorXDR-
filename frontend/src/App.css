@@ -37,6 +37,15 @@
   overflow-y: auto;
   background: #ffffff;
   border-right: 1px solid #e8e8ed;
+  transition: transform 200ms ease;
+}
+
+.app-shell-sidebar-collapsed .sidebar {
+  transform: translateX(-100%);
+}
+
+.app-shell-sidebar-collapsed .main-area {
+  margin-left: 0;
 }
 
 .brand {
@@ -83,7 +92,6 @@
 }
 
 .sidebar-close {
-  display: none;
   margin-left: auto;
 }
 
@@ -390,6 +398,10 @@
   height: 3px;
   background: currentColor;
   border-radius: 50%;
+}
+
+.mobile-menu-button.desktop-menu-visible {
+  display: grid;
 }
 
 /* ---------- Mobile sidebar overlay ---------- */
@@ -1491,6 +1503,10 @@ a:focus-visible {
   .sidebar.mobile-open,
   .sidebar.sidebar-open {
     transform: translateX(0);
+  }
+
+  .sidebar:not(.sidebar-open):not(.mobile-open) .sidebar-close {
+    display: none;
   }
 
   .sidebar-close {
