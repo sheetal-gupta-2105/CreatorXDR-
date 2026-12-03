@@ -68,6 +68,7 @@ class Config:
 
 
     IDENTITY_HMAC_KEY = os.getenv("IDENTITY_HMAC_KEY")
+    AUDIT_HMAC_KEY = os.getenv("AUDIT_HMAC_KEY")
 
     IDENTITY_STORAGE_PATH = os.getenv(
         "IDENTITY_STORAGE_PATH",
@@ -156,6 +157,7 @@ class Config:
     RATELIMIT_THREAT_PROFILE_WRITE = os.getenv("RATELIMIT_THREAT_PROFILE_WRITE", "30 per hour")
     RATELIMIT_THREAT_PROFILE_WRITE_IP = os.getenv("RATELIMIT_THREAT_PROFILE_WRITE_IP", "60 per hour")
     RATELIMIT_THREAT_READ = os.getenv("RATELIMIT_THREAT_READ", "60 per minute")
+    RATELIMIT_AUDIT_EVENTS = os.getenv("RATELIMIT_AUDIT_EVENTS", "60 per minute")
 
 
     EMAIL_PROVIDER = os.getenv("EMAIL_PROVIDER", "console").lower()

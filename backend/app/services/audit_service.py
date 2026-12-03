@@ -1,6 +1,11 @@
 
+import hashlib
+import hmac
+import logging
 import re
 from typing import Optional
+
+from flask import current_app
 
 from app.extensions import db
 from app.models.admin_audit import AdminAuditLog
@@ -10,7 +15,10 @@ from app.blockchain.hashing import (
 )
 
 
-ALLOWED_ACTOR_ROLES = {"ADMIN", "CREATOR"}
+logger = logging.getLogger(__name__)
+
+ALLOWED_ACTOR_ROLES = {"ADMIN", "CREATOR", "SYSTEM", "ANONYMOUS"}
+SYSTEM_OR_ANONYMOUS_ROLES = {"SYSTEM", "ANONYMOUS"}
 
 ALLOWED_RESOURCE_TYPES = {
     "USER",
@@ -22,6 +30,63 @@ ALLOWED_RESOURCE_TYPES = {
     "AUDIT_EVENT",
 }
 
+# IMPORTANT: batch_service.py currently selects all AdminAuditLog rows matching
+# HASH_VERSION without an event_type filter. Do NOT switch HASH_VERSION in
+# blockchain/hashing.py to HASH_VERSION_V2 until batch_service.py adds an
+# explicit event_type allowlist so high-volume auth events (LOGIN_FAILED,
+# LOGIN_SUCCEEDED, OTP_RESENT, PASSWORD_RESET_REQUESTED) are never anchored.
+AUDIT_EVENT_TYPES = {
+    "USER_REGISTERED",
+    "LOGIN_SUCCEEDED",
+    "LOGIN_FAILED",
+    "EMAIL_VERIFIED",
+    "EMAIL_VERIFICATION_FAILED",
+    "OTP_RESENT",
+    "PASSWORD_RESET_REQUESTED",
+    "PASSWORD_RESET_COMPLETED",
+    "PASSWORD_RESET_FAILED",
+    "USER_LOGGED_OUT",
+    "REFRESH_TOKEN_REUSE_DETECTED",
+    "DOCUMENT_UPLOADED",
+    "DOCUMENT_QUARANTINED",
+    "THREAT_IMAGE_RETENTION_RUN",
+}
+
+ALLOWED_OUTCOMES = {
+    "SUCCESS",
+    "FAILED",
+    "REUSE_DETECTED",
+    "APPLIED",
+    "QUARANTINED",
+}
+
+ALLOWED_REASONS = {
+    "INVALID_CREDENTIALS",
+    "INACTIVE_ACCOUNT",
+    "EMAIL_UNVERIFIED",
+    "INVALID_REQUEST",
+    "ALREADY_VERIFIED",
+    "NO_ACTIVE_CHALLENGE",
+    "OTP_INVALID",
+    "OTP_EXPIRED",
+    "OTP_ALREADY_USED",
+    "OTP_MAX_ATTEMPTS",
+    "RESET_TOKEN_INVALID",
+    "ACCOUNT_UNAVAILABLE",
+    "RATE_LIMITED",
+    "INVALID_MAGIC_BYTES",
+    "MIME_MISMATCH",
+    "EXTENSION_MISMATCH",
+    "SUSPICIOUS_PDF_ACTIVE_CONTENT",
+    "ENCRYPTED_PDF",
+    "EMPTY_PDF",
+    "CORRUPTED_PDF",
+    "IMAGE_FORMAT_MISMATCH",
+    "IMAGE_PIXEL_LIMIT_EXCEEDED",
+    "IMAGE_DECOMPRESSION_BOMB",
+    "CORRUPTED_IMAGE",
+}
+
 # Only these metadata keys can enter the audit record and its hash.
 ALLOWED_METADATA_KEYS = {
     "platform",
@@ -31,11 +96,40 @@ ALLOWED_METADATA_KEYS = {
     "source",
     "verification_status",
     "investigation_status",
+    "outcome",
+    "reason",
+    "method",
+    "document_type",
+    "email_hmac",
+    "expired_cleared",
+    "orphans_deleted",
+    "missing_files",
+    "skipped",
+    "retention_days",
 }
 
 
 class AuditServiceError(ValueError):
     """Raised when an audit event contains invalid data."""
+
+
+def compute_email_hmac(email: Optional[str]) -> Optional[str]:
+    """Compute a keyed HMAC-SHA256 digest of a normalized email address."""
+    if not isinstance(email, str):
+        return None
+
+    normalized = email.strip().lower()
+    if not normalized:
+        return None
+
+    key = current_app.config.get("AUDIT_HMAC_KEY")
+    if not key:
+        if not current_app.config.get("DEBUG") and not current_app.config.get("TESTING"):
+            raise AuditServiceError("AUDIT_HMAC_KEY is not configured.")
+        key = "creatorxdr-dev-audit-hmac-key"
+
+    payload = f"audit-email-v1:{normalized}".encode("utf-8")
+    return hmac.new(key.encode("utf-8"), payload, hashlib.sha256).hexdigest()
 
 
 def _sanitize_metadata(metadata):
@@ -68,6 +162,18 @@ def _sanitize_metadata(metadata):
                     f"Metadata value for '{key}' is too long."
                 )
 
+        if key == "outcome" and value is not None:
+            if value not in ALLOWED_OUTCOMES:
+                raise AuditServiceError("Unsupported audit outcome constant.")
+
+        if key == "reason" and value is not None:
+            if value not in ALLOWED_REASONS:
+                raise AuditServiceError("Unsupported audit reason constant.")
+
+        if key == "email_hmac" and value is not None:
+            if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+                raise AuditServiceError("Invalid email_hmac format.")
+
         sanitized[key] = value
 
     return sanitized
@@ -75,11 +181,11 @@ def _sanitize_metadata(metadata):
 
 def record_audit_event(
     *,
-    actor_id: str,
+    actor_id: Optional[str] = None,
     actor_role: str,
     event_type: str,
     resource_type: str,
-    resource_id: str,
+    resource_id: Optional[str] = None,
     metadata: Optional[dict] = None,
     submission_id: Optional[str] = None,
 ):
@@ -91,11 +197,17 @@ def record_audit_event(
     together with the action being recorded.
     """
 
-    if not actor_id:
-        raise AuditServiceError("Actor ID is required.")
-
     if actor_role not in ALLOWED_ACTOR_ROLES:
         raise AuditServiceError("Invalid actor role.")
+
+    if actor_role in SYSTEM_OR_ANONYMOUS_ROLES:
+        if actor_id is not None and (not isinstance(actor_id, str) or not actor_id.strip()):
+            raise AuditServiceError("Invalid actor ID.")
+        normalized_actor_id = actor_id.strip() if isinstance(actor_id, str) else None
+    else:
+        if not isinstance(actor_id, str) or not actor_id.strip():
+            raise AuditServiceError("Actor ID is required.")
+        normalized_actor_id = actor_id.strip()
 
     if not isinstance(event_type, str) or not re.fullmatch(
         r"[A-Z][A-Z0-9_]{1,49}", event_type
@@ -105,19 +217,23 @@ def record_audit_event(
     if resource_type not in ALLOWED_RESOURCE_TYPES:
         raise AuditServiceError("Invalid resource type.")
 
-    if not isinstance(resource_id, str) or not resource_id.strip():
-        raise AuditServiceError("Resource ID is required.")
+    if resource_id is not None:
+        if not isinstance(resource_id, str) or not resource_id.strip():
+            raise AuditServiceError("Invalid resource ID.")
+        normalized_resource_id = resource_id.strip()
+    else:
+        normalized_resource_id = None
 
     safe_metadata = _sanitize_metadata(metadata)
 
     audit_log = AdminAuditLog(
-        actor_id=actor_id,
+        actor_id=normalized_actor_id,
         actor_role=actor_role,
-        admin_id=actor_id if actor_role == "ADMIN" else None,
+        admin_id=normalized_actor_id if actor_role == "ADMIN" else None,
         submission_id=submission_id,
         event_type=event_type,
         resource_type=resource_type,
-        resource_id=resource_id,
+        resource_id=normalized_resource_id,
         event_metadata=safe_metadata,
         hash_version=HASH_VERSION_V2,
     )
@@ -128,3 +244,39 @@ def record_audit_event(
     audit_log.event_hash = hash_audit_event(audit_log)
 
     return audit_log
+
+
+def record_audit_event_safe(
+    *,
+    actor_id: Optional[str] = None,
+    actor_role: str,
+    event_type: str,
+    resource_type: str,
+    resource_id: Optional[str] = None,
+    metadata: Optional[dict] = None,
+    submission_id: Optional[str] = None,
+):
+    """
+    Record an audit event inside a savepoint so an audit write failure
+    never rolls back the caller's main transaction. Fails open and logs
+    without PII.
+    """
+    try:
+        with db.session.begin_nested():
+            return record_audit_event(
+                actor_id=actor_id,
+                actor_role=actor_role,
+                event_type=event_type,
+                resource_type=resource_type,
+                resource_id=resource_id,
+                metadata=metadata,
+                submission_id=submission_id,
+            )
+    except Exception:
+        logger.exception(
+            "Audit event write failed: event_type=%s resource_type=%s actor_role=%s",
+            event_type,
+            resource_type,
+            actor_role,
+        )
+        return None

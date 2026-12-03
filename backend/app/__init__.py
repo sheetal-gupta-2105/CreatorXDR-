@@ -57,6 +57,10 @@ def create_app(test_config=None):
     if not app.config.get("JWT_SECRET_KEY"):
         raise RuntimeError("JWT_SECRET_KEY is not configured")
 
+    if not app.config.get("DEBUG") and not app.config.get("TESTING"):
+        if not app.config.get("AUDIT_HMAC_KEY"):
+            raise RuntimeError("AUDIT_HMAC_KEY is not configured")
+
     # Warn loudly if EMAIL_PROVIDER is console in a production environment
     if not app.config.get("DEBUG") and not app.config.get("TESTING"):
         if app.config.get("EMAIL_PROVIDER") == "console":
