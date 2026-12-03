@@ -353,7 +353,8 @@ function Sidebar({
             </div>
 
             <button
-              className="icon-button profile-menu"
+              type="button"
+              className="icon-button profile-menu-trigger"
               aria-label="Profile menu"
             >
               <MoreIcon />
