@@ -17,7 +17,7 @@ import {
 
 import DemoModal from '../components/DemoModal'
 import { useAuth } from '../context/AuthContext'
-import { useDemo } from '../context/DemoContext'
+import { useDataMode } from '../context/DataModeContext'
 import { useTheme, type ThemeMode } from '../context/ThemeContext'
 import type { DemoDensity, DemoNotificationPrefs } from '../demo/fixtures'
 
@@ -64,8 +64,9 @@ const NOTIFICATION_ITEMS: {
 function SettingsPage() {
   const { user, logout } = useAuth()
   const {
-    demoMode,
-    setDemoMode,
+    mode,
+    isDemo,
+    setMode,
     density,
     setDensity,
     demoFullName,
@@ -74,23 +75,24 @@ function SettingsPage() {
     setNotificationPref,
     sessions,
     signOutOtherSessions,
-    resetDemoData,
+    resetDemoSession,
     showToast,
-  } = useDemo()
+  } = useDataMode()
   const { themeMode, resolvedTheme, setThemeMode, toggleTheme } = useTheme()
 
   const activeName =
-    (demoMode && demoFullName ? demoFullName : user?.full_name) || ''
+    (isDemo && demoFullName ? demoFullName : user?.full_name) || ''
   const [nameDraft, setNameDraft] = useState<string | null>(null)
   const nameInput = nameDraft ?? activeName
   const [confirmOtherSessionsOpen, setConfirmOtherSessionsOpen] =
     useState(false)
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false)
 
   const otherSessionsCount = sessions.filter((s) => !s.isCurrent).length
 
   function handleSaveName(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!demoMode) return
+    if (!isDemo) return
     const trimmed = nameInput.trim()
     if (!trimmed) {
       showToast('Enter a display name before saving.')
@@ -98,13 +100,19 @@ function SettingsPage() {
     }
     setDemoFullName(trimmed)
     setNameDraft(null)
-    showToast('Profile name saved locally (demo mode).')
+    showToast('Profile name saved locally (demo session).')
   }
 
   function handleConfirmSignOutOthers() {
     signOutOtherSessions()
     setConfirmOtherSessionsOpen(false)
     showToast('Signed out of other demo sessions.')
+  }
+
+  function handleConfirmResetDemo() {
+    resetDemoSession()
+    setNameDraft(null)
+    setConfirmResetOpen(false)
   }
 
   return (
@@ -180,34 +188,44 @@ function SettingsPage() {
               <div>
                 <strong>Layout density</strong>
                 <span>
-                  Adjust padding across cards and navigation ({demoMode ? 'saved locally' : 'demo mode off'}).
+                  {isDemo
+                    ? 'Adjust padding across cards and navigation (session only).'
+                    : 'Custom layout density is in development.'}
                 </span>
               </div>
 
-              <div
-                className="settings-theme-options"
-                role="radiogroup"
-                aria-label="Layout density"
-              >
-                {DENSITY_OPTIONS.map((option) => {
-                  const isActive = (demoMode ? density : 'comfortable') === option.value
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={isActive}
-                      disabled={!demoMode}
-                      className={`settings-theme-option ${isActive ? 'active' : ''}`}
-                      onClick={() => {
-                        setDensity(option.value)
-                        showToast(`Density set to ${option.label}.`)
-                      }}
+              <div className="settings-security-actions">
+                {isDemo ? (
+                  <>
+                    <span className="demo-tag">Simulated</span>
+                    <div
+                      className="settings-theme-options"
+                      role="radiogroup"
+                      aria-label="Layout density"
                     >
-                      {option.label}
-                    </button>
-                  )
-                })}
+                      {DENSITY_OPTIONS.map((option) => {
+                        const isActive = density === option.value
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={isActive}
+                            className={`settings-theme-option ${isActive ? 'active' : ''}`}
+                            onClick={() => {
+                              setDensity(option.value)
+                              showToast(`Density set to ${option.label}.`)
+                            }}
+                          >
+                            {option.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </>
+                ) : (
+                  <span className="settings-coming-soon">Coming soon</span>
+                )}
               </div>
             </div>
           </div>
@@ -218,14 +236,15 @@ function SettingsPage() {
             <div>
               <h2>Profile</h2>
               <p>
-                {demoMode
-                  ? 'Name edits are stored locally in demo mode; account fields below are read-only.'
+                {isDemo
+                  ? 'Name edits are stored in this browser session only; account fields below are read-only.'
                   : 'Read-only details from your authenticated CreatorXDR account.'}
               </p>
             </div>
+            {isDemo && <span className="demo-tag">Simulated</span>}
           </div>
 
-          {demoMode && (
+          {isDemo && (
             <form className="settings-name-form" onSubmit={handleSaveName}>
               <label htmlFor="settings-display-name" className="sr-only">
                 Display name
@@ -292,17 +311,24 @@ function SettingsPage() {
             <div>
               <h2>Notifications</h2>
               <p>
-                {demoMode
-                  ? 'Local alert preferences for this browser (demo mode).'
-                  : 'Enable demo mode to preview notification preferences.'}
+                {isDemo
+                  ? 'Simulated alert preferences stored for this browser session.'
+                  : 'Notification preferences are in development.'}
               </p>
             </div>
-            <Bell size={18} style={{ color: 'var(--cx-text-secondary)' }} />
+            <div className="settings-security-actions">
+              {isDemo ? (
+                <span className="demo-tag">Simulated</span>
+              ) : (
+                <span className="settings-coming-soon">Coming soon</span>
+              )}
+              <Bell size={18} style={{ color: 'var(--cx-text-secondary)' }} />
+            </div>
           </div>
 
           <div className="settings-security-list">
             {NOTIFICATION_ITEMS.map((item) => {
-              const checked = notificationPrefs[item.key]
+              const checked = isDemo ? notificationPrefs[item.key] : false
               return (
                 <div className="settings-security-row" key={item.key}>
                   <div>
@@ -315,7 +341,7 @@ function SettingsPage() {
                     role="switch"
                     aria-checked={checked}
                     aria-label={item.title}
-                    disabled={!demoMode}
+                    disabled={!isDemo}
                     className={`settings-switch ${checked ? 'on' : ''}`}
                     onClick={() => {
                       const next = !checked
@@ -402,22 +428,28 @@ function SettingsPage() {
             </div>
           </div>
 
-          {demoMode && (
+          {isDemo && (
             <div style={{ marginTop: '20px' }}>
-              <div className="settings-panel-heading" style={{ marginBottom: '10px' }}>
+              <div
+                className="settings-panel-heading"
+                style={{ marginBottom: '10px' }}
+              >
                 <div>
-                  <h2>Active sessions (Demo)</h2>
-                  <p>Simulated device sessions stored locally in this browser.</p>
+                  <h2>Active sessions</h2>
+                  <p>Simulated device sessions stored in sessionStorage.</p>
                 </div>
 
-                <button
-                  type="button"
-                  className="settings-quick-toggle"
-                  disabled={otherSessionsCount === 0}
-                  onClick={() => setConfirmOtherSessionsOpen(true)}
-                >
-                  Sign out of other devices
-                </button>
+                <div className="settings-security-actions">
+                  <span className="demo-tag">Simulated</span>
+                  <button
+                    type="button"
+                    className="settings-quick-toggle"
+                    disabled={otherSessionsCount === 0}
+                    onClick={() => setConfirmOtherSessionsOpen(true)}
+                  >
+                    Sign out other devices
+                  </button>
+                </div>
               </div>
 
               <div className="settings-sessions-list">
@@ -430,7 +462,8 @@ function SettingsPage() {
                       <div>
                         <strong>{session.device}</strong>
                         <span>
-                          {session.browser} · {session.city} · {session.lastActive}
+                          {session.browser} · {session.city} ·{' '}
+                          {session.lastActive}
                         </span>
                       </div>
                     </div>
@@ -450,10 +483,11 @@ function SettingsPage() {
         <section className="settings-panel settings-panel-wide">
           <div className="settings-panel-heading">
             <div>
-              <h2>Demo</h2>
+              <h2>Data mode</h2>
               <p>
-                Control client-side demo simulations. Demo data stays in your
-                browser and is never sent to the backend.
+                Switch between Live backend data and a simulated Demo session.
+                Demo state is stored in sessionStorage and clears when you close
+                the tab or log out.
               </p>
             </div>
           </div>
@@ -461,46 +495,62 @@ function SettingsPage() {
           <div className="settings-security-list">
             <div className="settings-security-row">
               <div>
-                <strong>Demo mode</strong>
+                <strong>Active data mode</strong>
                 <p>
-                  Enable interactive client-side simulations for Connected
-                  accounts, local profile/notification settings, and sample
-                  sessions.
+                  {isDemo
+                    ? 'Demo mode is active. Simulated changes stay in this browser session.'
+                    : 'Live mode is active. Only real backend data is shown.'}
                 </p>
               </div>
 
-              <button
-                type="button"
-                role="switch"
-                aria-checked={demoMode}
-                aria-label="Toggle demo mode"
-                className={`settings-switch ${demoMode ? 'on' : ''}`}
-                onClick={() => {
-                  const next = !demoMode
-                  setDemoMode(next)
-                  showToast(next ? 'Demo mode enabled.' : 'Demo mode disabled.')
-                }}
+              <div
+                className="data-mode-toggle"
+                role="group"
+                aria-label="Data mode"
               >
-                <span className="settings-switch-thumb" />
-              </button>
+                <button
+                  type="button"
+                  className={`data-mode-option ${mode === 'live' ? 'active' : ''}`}
+                  aria-pressed={mode === 'live'}
+                  onClick={() => setMode('live')}
+                >
+                  <span
+                    className="data-mode-dot data-mode-dot-live"
+                    aria-hidden="true"
+                  />
+                  <span>Live</span>
+                </button>
+                <button
+                  type="button"
+                  className={`data-mode-option ${mode === 'demo' ? 'active' : ''}`}
+                  aria-pressed={mode === 'demo'}
+                  onClick={() => setMode('demo')}
+                >
+                  <span
+                    className="data-mode-dot data-mode-dot-demo"
+                    aria-hidden="true"
+                  />
+                  <span>Demo</span>
+                </button>
+              </div>
             </div>
 
             <div className="settings-security-row">
               <div>
-                <strong>Reset demo data</strong>
+                <strong>Reset demo session</strong>
                 <p>
-                  Restore connected accounts, local profile overrides,
-                  notification toggles, and demo sessions to their defaults.
+                  Restore connected accounts, local profile edits, notification
+                  toggles, and demo sessions to their starting state.
                 </p>
               </div>
 
               <button
                 type="button"
                 className="settings-quick-toggle"
-                onClick={resetDemoData}
+                onClick={() => setConfirmResetOpen(true)}
               >
                 <RotateCcw size={14} />
-                Reset demo data
+                Reset demo session
               </button>
             </div>
           </div>
@@ -509,11 +559,11 @@ function SettingsPage() {
 
       <DemoModal
         open={confirmOtherSessionsOpen}
-        title="Sign out of other devices?"
+        title="Sign out other devices?"
         subtitle={`This removes ${otherSessionsCount} simulated session${otherSessionsCount === 1 ? '' : 's'} from your local demo list.`}
         titleId="sessions-modal-title"
         descriptionId="sessions-modal-desc"
-        footerNote="Simulated action for demo"
+        footerNote="Simulated action"
         onClose={() => setConfirmOtherSessionsOpen(false)}
         actions={
           <>
@@ -536,6 +586,38 @@ function SettingsPage() {
       >
         <p style={{ margin: 0 }}>
           Your current session on this device will remain active.
+        </p>
+      </DemoModal>
+
+      <DemoModal
+        open={confirmResetOpen}
+        title="Reset demo session?"
+        subtitle="This clears all simulated changes stored in sessionStorage for this tab."
+        titleId="reset-demo-modal-title"
+        descriptionId="reset-demo-modal-desc"
+        footerNote="Simulated action"
+        onClose={() => setConfirmResetOpen(false)}
+        actions={
+          <>
+            <button
+              type="button"
+              className="demo-modal-cancel"
+              onClick={() => setConfirmResetOpen(false)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="demo-modal-confirm"
+              onClick={handleConfirmResetDemo}
+            >
+              Reset demo session
+            </button>
+          </>
+        }
+      >
+        <p style={{ margin: 0 }}>
+          Your real backend account data and audit trail are never affected.
         </p>
       </DemoModal>
     </section>
