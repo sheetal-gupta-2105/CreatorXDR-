@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import {
   Bell,
   CheckCircle2,
@@ -81,13 +81,10 @@ function SettingsPage() {
 
   const activeName =
     (demoMode && demoFullName ? demoFullName : user?.full_name) || ''
-  const [nameInput, setNameInput] = useState(activeName)
+  const [nameDraft, setNameDraft] = useState<string | null>(null)
+  const nameInput = nameDraft ?? activeName
   const [confirmOtherSessionsOpen, setConfirmOtherSessionsOpen] =
     useState(false)
-
-  useEffect(() => {
-    setNameInput(activeName)
-  }, [activeName])
 
   const otherSessionsCount = sessions.filter((s) => !s.isCurrent).length
 
@@ -100,6 +97,7 @@ function SettingsPage() {
       return
     }
     setDemoFullName(trimmed)
+    setNameDraft(null)
     showToast('Profile name saved locally (demo mode).')
   }
 
@@ -236,7 +234,7 @@ function SettingsPage() {
                 id="settings-display-name"
                 type="text"
                 value={nameInput}
-                onChange={(event) => setNameInput(event.target.value)}
+                onChange={(event) => setNameDraft(event.target.value)}
                 maxLength={120}
                 placeholder="Enter display name"
               />
