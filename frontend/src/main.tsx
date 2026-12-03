@@ -12,7 +12,7 @@ import ResetPasswordPage from './pages/ResetPasswordPage'
 import './index.css'
 
 function AuthGate() {
-  const { user, loading, logout } = useAuth()
+  const { user, loading } = useAuth()
 
   if (loading) {
     return (
@@ -35,21 +35,7 @@ function AuthGate() {
     )
   }
 
-  return (
-    <>
-      <App />
-      <button
-        className="auth-signout"
-        type="button"
-        onClick={() => {
-          void logout()
-        }}
-        title={`Signed in as ${user.email}`}
-      >
-        Sign out
-      </button>
-    </>
-  )
+  return <App />
 }
 
 createRoot(document.getElementById('root')!).render(
