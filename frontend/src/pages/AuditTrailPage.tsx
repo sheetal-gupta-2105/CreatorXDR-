@@ -19,6 +19,8 @@ import {
   type AuditEvent,
   type AuditFilters,
 } from '../auditApi'
+import { useDataMode } from '../context/DataModeContext'
+import { filterDemoAuditEvents } from '../demo/demoMappers'
 
 import './AuditTrail.css'
 
@@ -80,8 +82,9 @@ function getDateFilter(value: string): string | undefined {
 }
 
 function AuditTrailPage() {
-  const [events, setEvents] = useState<AuditEvent[]>([])
-  const [total, setTotal] = useState(0)
+  const { isDemo, dataset } = useDataMode()
+  const [liveEvents, setLiveEvents] = useState<AuditEvent[]>([])
+  const [liveTotal, setLiveTotal] = useState(0)
   const [offset, setOffset] = useState(0)
 
   const [draft, setDraft] = useState<FilterDraft>(initialFilters)
@@ -94,6 +97,13 @@ function AuditTrailPage() {
   const [error, setError] = useState<string | null>(null)
 
   const loadEvents = useCallback(async () => {
+    if (isDemo) {
+      setLoading(false)
+      setRefreshing(false)
+      setError(null)
+      return
+    }
+
     setLoading(true)
     setError(null)
 
@@ -104,8 +114,8 @@ function AuditTrailPage() {
         offset,
       })
 
-      setEvents(response.audit_events)
-      setTotal(response.total)
+      setLiveEvents(response.audit_events)
+      setLiveTotal(response.total)
     } catch (err) {
       setError(
         err instanceof Error
@@ -116,11 +126,22 @@ function AuditTrailPage() {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [filters, offset])
+  }, [isDemo, filters, offset])
 
   useEffect(() => {
     void loadEvents()
   }, [loadEvents])
+
+  const demoResult = isDemo
+    ? filterDemoAuditEvents(dataset.auditEvents, {
+        ...filters,
+        limit: PAGE_SIZE,
+        offset,
+      })
+    : null
+
+  const events = demoResult ? demoResult.events : liveEvents
+  const total = demoResult ? demoResult.total : liveTotal
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -246,7 +267,7 @@ function AuditTrailPage() {
 
           <span className="audit-live-label">
             <span />
-            API connected
+            {isDemo ? 'Demo session (simulated)' : 'API connected'}
           </span>
         </div>
 
@@ -468,7 +489,9 @@ function AuditTrailPage() {
                           </td>
 
                           <td>
-                            {event.event_hash ? (
+                            {isDemo || event.hash_version === 'simulated-demo' ? (
+                              <span className="demo-tag">Simulated</span>
+                            ) : event.event_hash ? (
                               <span className="audit-hash-status">
                                 <ShieldCheck size={14} />
                                 Hashed
@@ -480,7 +503,9 @@ function AuditTrailPage() {
                             )}
 
                             <span className="audit-secondary">
-                              {event.hash_version || 'Legacy / unavailable'}
+                              {isDemo || event.hash_version === 'simulated-demo'
+                                ? 'Not anchored (demo)'
+                                : event.hash_version || 'Legacy / unavailable'}
                             </span>
                           </td>
 
