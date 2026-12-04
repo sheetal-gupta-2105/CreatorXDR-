@@ -93,6 +93,12 @@ def _admin_submission_dict(submission):
         "duplicate_detected": submission.duplicate_detected,
         "quarantined": submission.quarantined,
         "quarantine_reason": submission.quarantine_reason,
+        "correction_mismatch": submission.correction_mismatch,
+        "confirmed_at": (
+            submission.confirmed_at.isoformat()
+            if submission.confirmed_at
+            else None
+        ),
         "submitted_at": submission.submitted_at.isoformat(),
         "reviewed_at": (
             submission.reviewed_at.isoformat()
@@ -250,11 +256,26 @@ def get_submission_details(submission_id):
                 fernet,
             )
 
+            decrypted_corrected = _decrypt_value(
+                result.encrypted_corrected_data,
+                fernet,
+            )
+
             ocr_data = {
                 "text": decrypted_text,
                 "identity_data": (
                     json.loads(decrypted_identity)
                     if decrypted_identity
+                    else None
+                ),
+                "corrected_identity_data": (
+                    json.loads(decrypted_corrected)
+                    if decrypted_corrected
+                    else None
+                ),
+                "corrected_at": (
+                    result.corrected_at.isoformat()
+                    if result.corrected_at
                     else None
                 ),
                 "extraction_status": result.extraction_status,

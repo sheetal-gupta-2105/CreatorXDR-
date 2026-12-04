@@ -317,6 +317,64 @@ def create_app(test_config=None):
             f"skipped={summary['skipped']}"
         )
 
+    @app.cli.command("cleanup-identity-documents")
+    @click.option(
+        "--dry-run",
+        is_flag=True,
+        default=False,
+        help="Report eligible expired and orphaned identity documents without deleting.",
+    )
+    @click.option("--draft-days", type=int, default=None, help="Override RETENTION_DRAFT_DAYS.")
+    @click.option("--quarantined-days", type=int, default=None, help="Override RETENTION_QUARANTINED_DAYS.")
+    @click.option("--rejected-days", type=int, default=None, help="Override RETENTION_REJECTED_DAYS.")
+    @click.option("--approved-days", type=int, default=None, help="Override RETENTION_APPROVED_DAYS.")
+    def cleanup_identity_documents_command(
+        dry_run,
+        draft_days,
+        quarantined_days,
+        rejected_days,
+        approved_days,
+    ):
+        """Safely clean up expired and orphaned identity verification documents."""
+        from app.services.document_retention import cleanup_identity_documents
+
+        try:
+            summary = cleanup_identity_documents(
+                identity_storage_path=app.config["IDENTITY_STORAGE_PATH"],
+                quarantine_storage_path=app.config["QUARANTINE_STORAGE_PATH"],
+                draft_days=(
+                    draft_days
+                    if draft_days is not None
+                    else app.config.get("RETENTION_DRAFT_DAYS", 7)
+                ),
+                quarantined_days=(
+                    quarantined_days
+                    if quarantined_days is not None
+                    else app.config.get("RETENTION_QUARANTINED_DAYS", 30)
+                ),
+                rejected_days=(
+                    rejected_days
+                    if rejected_days is not None
+                    else app.config.get("RETENTION_REJECTED_DAYS", 90)
+                ),
+                approved_days=(
+                    approved_days
+                    if approved_days is not None
+                    else app.config.get("RETENTION_APPROVED_DAYS", 365)
+                ),
+                dry_run=dry_run,
+            )
+        except ValueError as exc:
+            raise click.ClickException(str(exc)) from exc
+
+        click.echo(
+            f"Identity document cleanup ({'DRY RUN' if dry_run else 'APPLIED'}): "
+            f"expired_deleted={summary['expired_deleted']}, "
+            f"orphans_deleted={summary['orphans_deleted']}, "
+            f"missing_files={summary['missing_files']}, "
+            f"skipped={summary['skipped']}"
+        )
+
     # Handle oversized document uploads
     @app.errorhandler(RequestEntityTooLarge)
     def handle_large_upload(error):
