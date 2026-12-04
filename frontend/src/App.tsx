@@ -1464,7 +1464,7 @@ function WorkspaceLayout() {
           <Route
             path="/threats"
             element={
-              isEligibleCreator ? (
+              isEligibleCreator || isDemo ? (
                 <ThreatMonitoringPage />
               ) : (
                 <PlaceholderPage title="Access denied" />
@@ -1473,14 +1473,14 @@ function WorkspaceLayout() {
           />
           <Route
             path="/reports"
-             element={
-              user?.role?.toUpperCase() === 'CREATOR' ? (
-          <SecurityReportsPage />
-           ) : (
-      <PlaceholderPage title="Security reports are available to creators only" />
-    )
-  }
-/>
+            element={
+              user?.role?.toUpperCase() === 'CREATOR' || isDemo ? (
+                <SecurityReportsPage />
+              ) : (
+                <PlaceholderPage title="Security reports are available to creators only" />
+              )
+            }
+          />
 
           <Route
   path="/audit"
