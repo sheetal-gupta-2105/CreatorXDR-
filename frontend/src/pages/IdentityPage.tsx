@@ -19,6 +19,8 @@ import {
   uploadIdentityDocument,
 } from '../services/identityApi'
 import type { IdentitySubmission } from '../services/identityApi'
+import { useDataMode } from '../context/DataModeContext'
+import { mapDemoIdentitySubmission } from '../demo/demoMappers'
 import './Identity.css'
 
 const DOCUMENT_TYPES = [
@@ -155,7 +157,8 @@ function SubmissionCard({
 }
 
 export default function IdentityPage() {
-  const [submissions, setSubmissions] = useState<IdentitySubmission[]>([])
+  const { isDemo, dataset, submitDemoIdentitySample, showToast } = useDataMode()
+  const [liveSubmissions, setLiveSubmissions] = useState<IdentitySubmission[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -164,9 +167,24 @@ export default function IdentityPage() {
   const [documentType, setDocumentType] = useState('PASSPORT')
   const [issuingCountry, setIssuingCountry] = useState('IN')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [sampleStep, setSampleStep] = useState<0 | 1 | 2 | 3 | 4 | 5>(0)
+  const [ocrName, setOcrName] = useState('Creator Demo')
+  const [ocrDocNumber, setOcrDocNumber] = useState('DEMO-984210')
+  const [ocrExpiry, setOcrExpiry] = useState('2030-08-15')
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  const submissions = isDemo
+    ? dataset.identitySubmissions.map(mapDemoIdentitySubmission)
+    : liveSubmissions
+
   const loadSubmissions = useCallback(async (showRefresh = false) => {
+    if (isDemo) {
+      setLoading(false)
+      setRefreshing(false)
+      setError('')
+      return
+    }
+
     if (showRefresh) {
       setRefreshing(true)
     } else {
@@ -177,7 +195,7 @@ export default function IdentityPage() {
 
     try {
       const data = await getIdentitySubmissions()
-      setSubmissions(data)
+      setLiveSubmissions(data)
     } catch (err) {
       setError(
         err instanceof Error
@@ -188,7 +206,7 @@ export default function IdentityPage() {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [])
+  }, [isDemo])
 
   useEffect(() => {
     void loadSubmissions()
@@ -288,9 +306,10 @@ export default function IdentityPage() {
         </div>
 
         <div className="heading-actions">
+          {isDemo && <span className="demo-tag">Simulated</span>}
           <span className="workspace-badge">
             <span className="status-dot" />
-            PRIVATE VERIFICATION
+            {isDemo ? 'DEMO VERIFICATION' : 'PRIVATE VERIFICATION'}
           </span>
         </div>
       </div>
@@ -335,10 +354,166 @@ export default function IdentityPage() {
           </div>
 
           <p className="identity-form-description">
-            Use a clear, readable image or PDF of a valid government-issued
-            photo ID.
+            {isDemo
+              ? 'Walk through a simulated 5-step verification flow with fake OCR correction. Nothing is uploaded.'
+              : 'Use a clear, readable image or PDF of a valid government-issued photo ID.'}
           </p>
 
+          {isDemo ? (
+            <div className="identity-form">
+              <div className="identity-ocr-row" style={{ marginBottom: '12px' }}>
+                <span className="identity-ocr-label">
+                  Step {sampleStep === 0 ? 1 : sampleStep} of 5
+                </span>
+                <span className="demo-tag">Simulated</span>
+              </div>
+
+              {sampleStep === 0 && (
+                <>
+                  <label className="identity-field">
+                    <span>Document type</span>
+                    <select
+                      value={documentType}
+                      onChange={(event) => setDocumentType(event.target.value)}
+                    >
+                      {DOCUMENT_TYPES.map((item) => (
+                        <option key={item.value} value={item.value}>
+                          {item.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="identity-field">
+                    <span>Issuing country code</span>
+                    <input
+                      type="text"
+                      value={issuingCountry}
+                      onChange={(event) =>
+                        setIssuingCountry(event.target.value.toUpperCase())
+                      }
+                      maxLength={2}
+                    />
+                  </label>
+
+                  <button
+                    type="button"
+                    className="primary-button"
+                    onClick={() => setSampleStep(1)}
+                  >
+                    Try a sample submission
+                  </button>
+                </>
+              )}
+
+              {sampleStep === 1 && (
+                <div className="identity-submission-card" style={{ display: 'block' }}>
+                  <strong>1. Select document (Simulated)</strong>
+                  <p style={{ margin: '6px 0 12px' }}>
+                    Loaded sample fixture: <code>demo_passport_front.png</code> ({getDocumentLabel(documentType)}, {issuingCountry})
+                  </p>
+                  <button
+                    type="button"
+                    className="primary-button"
+                    onClick={() => setSampleStep(2)}
+                  >
+                    Next: Validate document
+                  </button>
+                </div>
+              )}
+
+              {sampleStep === 2 && (
+                <div className="identity-submission-card" style={{ display: 'block' }}>
+                  <strong>2. Validate (Simulated)</strong>
+                  <p style={{ margin: '6px 0 12px' }}>
+                    Simulated magic-byte, MIME, and dimension checks passed.
+                  </p>
+                  <button
+                    type="button"
+                    className="primary-button"
+                    onClick={() => setSampleStep(3)}
+                  >
+                    Next: Simulate upload
+                  </button>
+                </div>
+              )}
+
+              {sampleStep === 3 && (
+                <div className="identity-submission-card" style={{ display: 'block' }}>
+                  <strong>3. Upload (Simulated)</strong>
+                  <p style={{ margin: '6px 0 12px' }}>
+                    Nothing uploaded to backend. Simulated OCR extracted fields for your review.
+                  </p>
+                  <button
+                    type="button"
+                    className="primary-button"
+                    onClick={() => setSampleStep(4)}
+                  >
+                    Next: Review OCR fields
+                  </button>
+                </div>
+              )}
+
+              {sampleStep === 4 && (
+                <>
+                  <p style={{ margin: '0 0 8px', fontSize: '12px' }}>
+                    <strong>4. OCR correction (Simulated)</strong> — verify or edit extracted fields:
+                  </p>
+                  <label className="identity-field">
+                    <span>Full name</span>
+                    <input
+                      type="text"
+                      value={ocrName}
+                      onChange={(e) => setOcrName(e.target.value)}
+                    />
+                  </label>
+                  <label className="identity-field">
+                    <span>Document number</span>
+                    <input
+                      type="text"
+                      value={ocrDocNumber}
+                      onChange={(e) => setOcrDocNumber(e.target.value)}
+                    />
+                  </label>
+                  <label className="identity-field">
+                    <span>Expiry date</span>
+                    <input
+                      type="text"
+                      value={ocrExpiry}
+                      onChange={(e) => setOcrExpiry(e.target.value)}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="primary-button"
+                    onClick={() => {
+                      submitDemoIdentitySample(documentType, issuingCountry)
+                      setSampleStep(5)
+                      showToast('Simulated identity submission recorded.')
+                    }}
+                  >
+                    5. Confirm & submit (Demo)
+                  </button>
+                </>
+              )}
+
+              {sampleStep === 5 && (
+                <div className="identity-submission-card" style={{ display: 'block' }}>
+                  <strong>5. Submitted (Simulated)</strong>
+                  <p style={{ margin: '6px 0 12px' }}>
+                    Added to your local demo submission list and simulated audit trail. Nothing was sent to the server.
+                  </p>
+                  <button
+                    type="button"
+                    className="primary-button"
+                    onClick={() => setSampleStep(0)}
+                  >
+                    Start another sample
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
           <form onSubmit={handleUpload} className="identity-form">
             <label className="identity-field">
               <span>Document type</span>
@@ -447,6 +622,7 @@ export default function IdentityPage() {
               to another person.
             </p>
           </form>
+          )}
         </section>
 
         <section className="panel identity-process-panel">
