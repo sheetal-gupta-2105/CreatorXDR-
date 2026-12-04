@@ -8,6 +8,7 @@ from app.extensions import db
 from app.models.monitored_profile import MonitoredProfile
 from app.models.social_profile import CreatorSocialProfile
 from app.models.threat_detection import ThreatDetection
+from app.services.audit_service import record_audit_event_safe
 
 ACTIVE_DETECTION_STATUSES = {"NEW", "REVIEWING", "CONFIRMED"}
 RESOLVED_DETECTION_STATUSES = {"SAFE", "DISMISSED"}
@@ -324,5 +325,26 @@ def cleanup_threat_images(
                 continue
 
         summary["orphans_deleted"] += 1
+
+    if not dry_run:
+        record_audit_event_safe(
+            actor_id=None,
+            actor_role="SYSTEM",
+            event_type="THREAT_IMAGE_RETENTION_RUN",
+            resource_type="MONITORED_PROFILE",
+            resource_id=None,
+            metadata={
+                "outcome": "APPLIED",
+                "retention_days": retention_days,
+                "expired_cleared": summary["expired_cleared"],
+                "orphans_deleted": summary["orphans_deleted"],
+                "missing_files": summary["missing_files"],
+                "skipped": summary["skipped"],
+            },
+        )
+        try:
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
 
     return summary

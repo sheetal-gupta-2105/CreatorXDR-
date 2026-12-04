@@ -462,13 +462,35 @@ function AuditTrailPage() {
                           </td>
 
                           <td>
-                            <span className="audit-role">
-                              {event.actor_role || 'Unknown'}
-                            </span>
+                            {event.actor_role === 'SYSTEM' ? (
+                              <>
+                                <span className="audit-actor-badge audit-actor-system">
+                                  System
+                                </span>
+                                <span className="audit-secondary">
+                                  Automated job
+                                </span>
+                              </>
+                            ) : event.actor_role === 'ANONYMOUS' ? (
+                              <>
+                                <span className="audit-actor-badge audit-actor-anonymous">
+                                  Anonymous
+                                </span>
+                                <span className="audit-secondary">
+                                  Unauthenticated
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <span className="audit-role">
+                                  {event.actor_role || 'Unknown'}
+                                </span>
 
-                            <span className="audit-secondary">
-                              {event.actor_id || 'System'}
-                            </span>
+                                <span className="audit-secondary">
+                                  {event.actor_id || 'System'}
+                                </span>
+                              </>
+                            )}
                           </td>
 
                           <td>

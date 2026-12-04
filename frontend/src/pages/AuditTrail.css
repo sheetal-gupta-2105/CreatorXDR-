@@ -350,6 +350,26 @@
   white-space: nowrap;
 }
 
+.audit-actor-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 9px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.audit-actor-system {
+  color: var(--cx-primary);
+  background: var(--cx-primary-soft);
+}
+
+.audit-actor-anonymous {
+  color: var(--cx-amber-text);
+  background: var(--cx-amber-bg);
+}
+
 .audit-timestamp {
   display: inline-flex;
   align-items: center;
