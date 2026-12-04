@@ -356,7 +356,7 @@ export function buildDemoDataset(referenceNow = Date.now()): DemoDataset {
           id: 'demo-det-1',
           referenceProfileId: 'demo-ref-ig',
           monitoredProfileId: 'demo-mon-1',
-          riskScore: 0.91,
+          riskScore: 91,
           riskLevel: 'CRITICAL',
           featureScores: {
             username_similarity: 0.94,
@@ -395,7 +395,7 @@ export function buildDemoDataset(referenceNow = Date.now()): DemoDataset {
           id: 'demo-det-2',
           referenceProfileId: 'demo-ref-yt',
           monitoredProfileId: 'demo-mon-2',
-          riskScore: 0.74,
+          riskScore: 74,
           riskLevel: 'HIGH',
           featureScores: {
             username_similarity: 0.81,
@@ -432,7 +432,7 @@ export function buildDemoDataset(referenceNow = Date.now()): DemoDataset {
           id: 'demo-det-3',
           referenceProfileId: 'demo-ref-ig',
           monitoredProfileId: 'demo-mon-3',
-          riskScore: 0.46,
+          riskScore: 46,
           riskLevel: 'MEDIUM',
           featureScores: {
             username_similarity: 0.58,
@@ -469,7 +469,7 @@ export function buildDemoDataset(referenceNow = Date.now()): DemoDataset {
           id: 'demo-det-4',
           referenceProfileId: 'demo-ref-yt',
           monitoredProfileId: 'demo-mon-4',
-          riskScore: 0.19,
+          riskScore: 19,
           riskLevel: 'LOW',
           featureScores: {
             username_similarity: 0.28,

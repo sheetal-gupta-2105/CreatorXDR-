@@ -442,7 +442,7 @@ export function DataModeProvider({ children }: { children: ReactNode }) {
         const sameChars = candidateUsername
           .toLowerCase()
           .includes(refName.slice(0, 4).toLowerCase())
-        const score = sameChars ? 0.82 : 0.44
+        const score = sameChars ? 82 : 44
         const riskLevel = sameChars ? 'HIGH' : 'MEDIUM'
 
         return {

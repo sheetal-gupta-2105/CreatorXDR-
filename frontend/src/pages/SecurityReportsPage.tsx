@@ -25,6 +25,8 @@ import type {
   ThreatDetection,
 } from '../services/threatApi'
 
+import { useDataMode } from '../context/DataModeContext'
+import { mapDemoDetection, mapDemoProfile } from '../demo/demoMappers'
 import './SecurityReports.css'
 
 type DateRange = 'ALL' | '7D' | '30D' | '90D'
@@ -119,13 +121,38 @@ function downloadCsv(detections: ThreatDetection[]) {
 }
 
 function SecurityReportsPage() {
-  const [profiles, setProfiles] = useState<SocialProfile[]>([])
-  const [detections, setDetections] = useState<ThreatDetection[]>([])
+  const { isDemo, dataset } = useDataMode()
+  const [liveProfiles, setLiveProfiles] = useState<SocialProfile[]>([])
+  const [liveDetections, setLiveDetections] = useState<ThreatDetection[]>([])
   const [dateRange, setDateRange] = useState<DateRange>('ALL')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  const profiles = useMemo(
+    () =>
+      isDemo
+        ? dataset.threats.profiles.map(mapDemoProfile)
+        : liveProfiles,
+    [isDemo, dataset.threats.profiles, liveProfiles],
+  )
+
+  const detections = useMemo(
+    () =>
+      isDemo
+        ? dataset.threats.detections.map((d) =>
+            mapDemoDetection(d, dataset.threats.profiles),
+          )
+        : liveDetections,
+    [isDemo, dataset.threats.detections, dataset.threats.profiles, liveDetections],
+  )
+
   const loadReportData = useCallback(async () => {
+    if (isDemo) {
+      setLoading(false)
+      setError(null)
+      return
+    }
+
     setLoading(true)
     setError(null)
 
@@ -135,8 +162,8 @@ function SecurityReportsPage() {
         getThreatDetections(),
       ])
 
-      setProfiles(profileData)
-      setDetections(detectionData.detections)
+      setLiveProfiles(profileData)
+      setLiveDetections(detectionData.detections)
     } catch (err) {
       setError(
         err instanceof Error
@@ -146,7 +173,7 @@ function SecurityReportsPage() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [isDemo])
 
   useEffect(() => {
     void loadReportData()
@@ -275,6 +302,7 @@ function SecurityReportsPage() {
         </div>
 
         <div className="reports-header-actions">
+          {isDemo && <span className="demo-tag">Simulated</span>}
           <button
             className="reports-refresh"
             onClick={() => void loadReportData()}
@@ -505,6 +533,56 @@ function SecurityReportsPage() {
           </div>
         )}
       </article>
+
+      {isDemo && (
+        <div className="reports-analysis-grid" style={{ marginTop: '18px' }}>
+          <article className="reports-panel">
+            <div className="reports-panel-heading">
+              <div>
+                <h2>Top detection signals</h2>
+                <p>Most frequent signals across simulated detections.</p>
+              </div>
+              <span className="demo-tag">Simulated</span>
+            </div>
+
+            <div className="reports-status-list">
+              {[
+                'Username lexical similarity',
+                'Display name overlap',
+                'Bio & external link phrasing',
+                'Profile avatar perceptual hash',
+              ].map((signal, idx) => (
+                <div className="reports-status-row" key={signal}>
+                  <span>{signal}</span>
+                  <span className="reports-count">{Math.max(1, filteredDetections.length - idx)}</span>
+                </div>
+              ))}
+            </div>
+          </article>
+
+          <article className="reports-panel">
+            <div className="reports-panel-heading">
+              <div>
+                <h2>Recommendations</h2>
+                <p>Suggested next actions for this simulated report.</p>
+              </div>
+              <span className="demo-tag">Simulated</span>
+            </div>
+
+            <div className="reports-status-list">
+              {dataset.reports.recommendations.map((rec) => (
+                <div
+                  className="reports-status-row"
+                  key={rec}
+                  style={{ height: 'auto', padding: '10px 0' }}
+                >
+                  <span>{rec}</span>
+                </div>
+              ))}
+            </div>
+          </article>
+        </div>
+      )}
 
       <footer className="reports-footer">
         Report generated from CreatorXDR threat detection records.
