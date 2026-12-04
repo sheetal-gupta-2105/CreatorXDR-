@@ -1294,8 +1294,16 @@
 }
 
 .activity-item-button:hover,
-.toolkit-item-button:hover {
+.toolkit-item-button:hover,
+.setup-step-button:hover {
   background: var(--cx-surface-muted);
+}
+
+.setup-step-button {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .activity-icon {

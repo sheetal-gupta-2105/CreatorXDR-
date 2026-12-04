@@ -142,7 +142,7 @@ function Sidebar({
   onClose: () => void
 }) {
   const { logout, user } = useAuth()
-  const { isDemo, demoFullName } = useDataMode()
+  const { isDemo, demoFullName, dataset } = useDataMode()
 
   const canPollThreats =
     user?.role?.toUpperCase() === 'CREATOR' && Boolean(user.email_verified)
@@ -151,7 +151,7 @@ function Sidebar({
     useState<number | null>(null)
 
   useEffect(() => {
-    if (!canPollThreats) {
+    if (!canPollThreats || isDemo) {
       return
     }
 
@@ -187,9 +187,17 @@ function Sidebar({
       isMounted = false
       window.clearInterval(intervalId)
     }
-  }, [canPollThreats, user?.id])
+  }, [canPollThreats, isDemo, user?.id])
 
-  const visibleThreatCount = canPollThreats ? activeThreatCount : null
+  const demoThreatCount = dataset.threats.detections.filter(
+    (d) => !['SAFE', 'DISMISSED'].includes(d.status),
+  ).length
+
+  const visibleThreatCount = isDemo
+    ? demoThreatCount
+    : canPollThreats
+      ? activeThreatCount
+      : null
 
   const isAdmin = user?.role?.toUpperCase() === 'ADMIN'
 
@@ -806,11 +814,13 @@ function ActivityPanel() {
 }
 
 function SetupPanel() {
+  const navigate = useNavigate()
+  const { isDemo } = useDataMode()
   const steps = [
-    { label: 'Create your account', complete: true },
-    { label: 'Verify your identity', complete: false },
-    { label: 'Connect creator accounts', complete: false },
-    { label: 'Activate threat monitoring', complete: false },
+    { label: 'Create your account', complete: true, to: null },
+    { label: 'Verify your identity', complete: false, to: '/identity' },
+    { label: 'Connect creator accounts', complete: false, to: '/accounts' },
+    { label: 'Activate threat monitoring', complete: false, to: '/threats' },
   ]
 
   return (
@@ -833,37 +843,63 @@ function SetupPanel() {
       </div>
 
       <div className="setup-steps">
-        {steps.map((step, index) => (
-          <div
-            className={`setup-step ${
-              step.complete ? 'step-complete' : ''
-            }`}
-            key={step.label}
-          >
-            <span className="step-indicator">
-              {step.complete ? (
-                <ShieldCheck size={15} />
-              ) : (
-                index + 1
+        {steps.map((step, index) =>
+          isDemo && step.to ? (
+            <button
+              type="button"
+              className={`setup-step setup-step-button ${
+                step.complete ? 'step-complete' : ''
+              }`}
+              key={step.label}
+              onClick={() => navigate(step.to!)}
+            >
+              <span className="step-indicator">
+                {step.complete ? (
+                  <ShieldCheck size={15} />
+                ) : (
+                  index + 1
+                )}
+              </span>
+
+              <span>{step.label}</span>
+
+              {!step.complete && index === 1 && (
+                <span className="step-next">NEXT</span>
               )}
-            </span>
+            </button>
+          ) : (
+            <div
+              className={`setup-step ${
+                step.complete ? 'step-complete' : ''
+              }`}
+              key={step.label}
+            >
+              <span className="step-indicator">
+                {step.complete ? (
+                  <ShieldCheck size={15} />
+                ) : (
+                  index + 1
+                )}
+              </span>
 
-            <span>{step.label}</span>
+              <span>{step.label}</span>
 
-            {step.complete && (
-              <span className="step-done">DONE</span>
-            )}
+              {step.complete && (
+                <span className="step-done">DONE</span>
+              )}
 
-            {!step.complete && index === 1 && (
-              <span className="step-next">NEXT</span>
-            )}
-          </div>
-        ))}
+              {!step.complete && index === 1 && (
+                <span className="step-next">NEXT</span>
+              )}
+            </div>
+          ),
+        )}
       </div>
 
       <button
+        type="button"
         className="primary-button"
-        onClick={() => window.location.assign('/identity')}
+        onClick={() => navigate('/identity')}
       >
         Continue setup <ArrowRight size={16} />
       </button>
@@ -873,8 +909,15 @@ function SetupPanel() {
 
 function Dashboard() {
   const { user } = useAuth()
-  const { isDemo } = useDataMode()
+  const { isDemo, dataset, connectedAccounts } = useDataMode()
   const navigate = useNavigate()
+
+  const connectedCount = Object.values(connectedAccounts).filter(
+    (a) => a.connected,
+  ).length
+  const activeAlerts = dataset.threats.detections.filter(
+    (d) => !['SAFE', 'DISMISSED'].includes(d.status),
+  ).length
 
   const hour = new Date().getHours()
 
@@ -932,8 +975,8 @@ function Dashboard() {
       <div className="metrics-grid">
         <MetricCard
           label="Security score"
-          value="82/100"
-          detail="4 pts"
+          value={isDemo ? `${dataset.overview.securityScore}/100` : '82/100'}
+          detail={isDemo ? dataset.overview.scoreDelta : '4 pts'}
           icon={ShieldCheck}
           tone="green"
           trend="up"
@@ -941,16 +984,16 @@ function Dashboard() {
 
         <MetricCard
           label="Connected accounts"
-          value="0"
-          detail="Ready to connect"
+          value={isDemo ? String(connectedCount) : '0'}
+          detail={isDemo ? 'Simulated connections' : 'Ready to connect'}
           icon={Users}
           tone="blue"
         />
 
         <MetricCard
           label="Threat alerts"
-          value="02"
-          detail="Sample alerts"
+          value={isDemo ? String(activeAlerts).padStart(2, '0') : '02'}
+          detail={isDemo ? 'Simulated alerts' : 'Sample alerts'}
           icon={ShieldAlert}
           tone="amber"
           trend="down"
@@ -958,8 +1001,12 @@ function Dashboard() {
 
         <MetricCard
           label="Identity status"
-          value="Pending"
-          detail="Verification required"
+          value={isDemo ? dataset.overview.identityStatusLabel : 'Pending'}
+          detail={
+            isDemo
+              ? dataset.overview.identityStatusDetail
+              : 'Verification required'
+          }
           icon={Fingerprint}
           tone="violet"
         />

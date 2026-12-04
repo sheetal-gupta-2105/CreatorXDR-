@@ -19,7 +19,7 @@ import DemoModal from '../components/DemoModal'
 import { useAuth } from '../context/AuthContext'
 import { useDataMode } from '../context/DataModeContext'
 import { useTheme, type ThemeMode } from '../context/ThemeContext'
-import type { DemoDensity, DemoNotificationPrefs } from '../demo/fixtures'
+import type { DemoDensity, DemoNotificationPrefs } from '../demo/demoDataset'
 
 import './Settings.css'
 

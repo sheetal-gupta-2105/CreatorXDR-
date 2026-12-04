@@ -14,7 +14,7 @@ import {
   DEMO_PROVIDERS,
   type DemoProviderFixture,
   type DemoProviderId,
-} from '../demo/fixtures'
+} from '../demo/demoDataset'
 
 import './ConnectedAccounts.css'
 
@@ -166,6 +166,18 @@ function ConnectedAccountsPage() {
                           : 'Not synced'}
                       </strong>
                     </div>
+                    {isConnected && (
+                      <>
+                        <div className="accounts-meta-item">
+                          <span>Audience</span>
+                          <strong>{accountState.followers}</strong>
+                        </div>
+                        <div className="accounts-meta-item">
+                          <span>Posts scanned</span>
+                          <strong>{accountState.postsScanned.toLocaleString()}</strong>
+                        </div>
+                      </>
+                    )}
                   </div>
 
                   <div className="accounts-permissions">
