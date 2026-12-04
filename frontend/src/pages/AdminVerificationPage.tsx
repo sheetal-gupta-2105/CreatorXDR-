@@ -26,6 +26,12 @@ import type {
   AuditLog,
   SubmissionDetails,
 } from '../services/adminVerificationApi'
+import { useDataMode } from '../context/DataModeContext'
+import {
+  mapDemoAdminSubmission,
+  mapDemoAdminSubmissionDetails,
+  mapDemoAuditEvent,
+} from '../demo/demoMappers'
 
 import './AdminVerification.css'
 
@@ -83,11 +89,20 @@ function StatusPill({ value }: { value: string }) {
 }
 
 function AdminVerificationPage() {
-  const [submissions, setSubmissions] = useState<AdminSubmission[]>([])
-  const [total, setTotal] = useState(0)
+  const { isDemo, dataset, reviewDemoAdminSubmission, showToast } = useDataMode()
+  const [liveSubmissions, setLiveSubmissions] = useState<AdminSubmission[]>([])
+  const [liveTotal, setLiveTotal] = useState(0)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [details, setDetails] = useState<SubmissionDetails | null>(null)
-  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([])
+  const [liveAuditLogs, setLiveAuditLogs] = useState<AuditLog[]>([])
+
+  const submissions = isDemo
+    ? dataset.adminVerification.submissions.map(mapDemoAdminSubmission)
+    : liveSubmissions
+  const total = isDemo ? submissions.length : liveTotal
+  const auditLogs: AuditLog[] = isDemo
+    ? dataset.auditEvents.map(mapDemoAuditEvent)
+    : liveAuditLogs
 
   const [documentUrl, setDocumentUrl] = useState<string | null>(null)
   const [documentMimeType, setDocumentMimeType] = useState('')
@@ -117,6 +132,12 @@ function AdminVerificationPage() {
   }, [])
 
   const loadQueue = useCallback(async () => {
+    if (isDemo) {
+      setLoading(false)
+      setError('')
+      return
+    }
+
     setLoading(true)
     setError('')
 
@@ -126,9 +147,9 @@ function AdminVerificationPage() {
         getAdminAuditLogs(),
       ])
 
-      setSubmissions(queue.submissions)
-      setTotal(queue.total)
-      setAuditLogs(audit.audit_logs)
+      setLiveSubmissions(queue.submissions)
+      setLiveTotal(queue.total)
+      setLiveAuditLogs(audit.audit_logs)
 
       setSelectedId((currentId) => {
         if (
@@ -151,7 +172,7 @@ function AdminVerificationPage() {
     } finally {
       setLoading(false)
     }
-  }, [clearDocumentPreview])
+  }, [isDemo, clearDocumentPreview])
 
   useEffect(() => {
     void loadQueue()
@@ -182,6 +203,15 @@ function AdminVerificationPage() {
     setReviewerNotes('')
     clearDocumentPreview()
 
+    if (isDemo) {
+      const found = dataset.adminVerification.submissions.find(
+        (item) => item.id === submission.id,
+      )
+      setDetails(found ? mapDemoAdminSubmissionDetails(found) : null)
+      setDetailsLoading(false)
+      return
+    }
+
     try {
       const result = await getAdminSubmission(submission.id)
 
@@ -205,6 +235,10 @@ function AdminVerificationPage() {
 
   const openDocument = async () => {
     if (!selectedId) return
+    if (isDemo) {
+      showToast('Document binary streaming is disabled in demo mode.')
+      return
+    }
 
     const requestedId = selectedId
 
@@ -255,6 +289,25 @@ function AdminVerificationPage() {
     )
 
     if (!confirmed) return
+
+    if (isDemo) {
+      reviewDemoAdminSubmission(selectedId, {
+        decision,
+        ...(decision !== 'APPROVED'
+          ? { reason_code: reasonCode.trim().toUpperCase() }
+          : {}),
+        reviewer_notes: reviewerNotes.trim(),
+      })
+      setSuccess(`Simulated ${formatLabel(decision)} decision recorded.`)
+      showToast(`Simulated review (${formatLabel(decision)}) recorded.`)
+      setDetails(null)
+      setSelectedId(null)
+      setReasonCode('')
+      setReviewerNotes('')
+      setDecision('APPROVED')
+      clearDocumentPreview()
+      return
+    }
 
     setDecisionLoading(true)
     setError('')
