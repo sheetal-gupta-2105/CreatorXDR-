@@ -19,6 +19,10 @@ export interface AdminSubmission {
   ocr_status: string
   ocr_confidence?: number | null
   duplicate_detected: boolean
+  confirmed_at?: string | null
+  correction_mismatch?: boolean
+  document_deleted_at?: string | null
+  deletion_reason?: string | null
   submitted_at?: string | null
   created_at?: string | null
   [key: string]: unknown
@@ -38,6 +42,8 @@ export interface SubmissionDetails {
   submission: AdminSubmission
   ocr?: {
     identity_data?: Record<string, unknown> | null
+    corrected_identity_data?: Record<string, unknown> | null
+    corrected_at?: string | null
     text?: string | null
     [key: string]: unknown
   } | null

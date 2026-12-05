@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Activity,
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   Clock3,
   FileText,
@@ -591,14 +592,81 @@ function AdminVerificationPage() {
                   establish document authenticity or identity.
                 </p>
 
-                {details.ocr?.identity_data && (
-                  <div className="admin-ocr-data">
-                    <strong>Extracted fields</strong>
-                    <pre>
-                      {JSON.stringify(details.ocr.identity_data, null, 2)}
-                    </pre>
-                  </div>
-                )}
+                {(details.ocr?.identity_data || details.ocr?.corrected_identity_data) && (() => {
+                  const original = details.ocr?.identity_data ?? null
+                  const corrected = details.ocr?.corrected_identity_data ?? null
+                  const fieldSpecs: Array<{ key: string; label: string }> = [
+                    { key: 'document_number', label: 'Document number' },
+                    { key: 'detected_type', label: 'Detected type' },
+                    { key: 'full_name', label: 'Full name' },
+                    { key: 'date_of_birth', label: 'Date of birth' },
+                    { key: 'expiry_date', label: 'Expiry date' },
+                  ]
+                  const formatVal = (obj: Record<string, unknown> | null, key: string) => {
+                    if (!obj) return '—'
+                    const raw = obj[key]
+                    if (raw === null || raw === undefined || String(raw).trim() === '') {
+                      return '—'
+                    }
+                    return String(raw)
+                  }
+
+                  return (
+                    <div className="admin-ocr-data">
+                      <strong>Extracted vs. user-corrected fields</strong>
+
+                      {details.submission.correction_mismatch && (
+                        <div className="admin-correction-warning" role="alert">
+                          <AlertTriangle size={15} />
+                          <span>
+                            Correction mismatch flagged: user-confirmed fields differ materially from the original OCR extraction.
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="admin-ocr-comparison">
+                        <div className="admin-ocr-comparison-header">
+                          <span>Field</span>
+                          <span>Original OCR</span>
+                          <span>User-corrected</span>
+                          <span>Status</span>
+                        </div>
+                        {fieldSpecs.map(({ key, label }) => {
+                          const origVal = formatVal(original, key)
+                          const corrVal = corrected ? formatVal(corrected, key) : '—'
+                          const isChanged =
+                            corrected !== null &&
+                            origVal !== corrVal &&
+                            !(origVal === '—' && corrVal === '—')
+
+                          return (
+                            <div
+                              key={key}
+                              className={`admin-ocr-comparison-row${isChanged ? ' is-changed' : ''}`}
+                            >
+                              <span className="admin-ocr-field-label">{label}</span>
+                              <span className="admin-ocr-field-value">{origVal}</span>
+                              <span className="admin-ocr-field-value">{corrVal}</span>
+                              <span>
+                                {isChanged ? (
+                                  <span className="admin-ocr-changed-badge">Changed</span>
+                                ) : (
+                                  <span className="admin-ocr-field-label">—</span>
+                                )}
+                              </span>
+                            </div>
+                          )
+                        })}
+                      </div>
+
+                      {!corrected && (
+                        <p className="admin-ocr-unconfirmed-note">
+                          No user-corrected fields submitted yet.
+                        </p>
+                      )}
+                    </div>
+                  )
+                })()}
 
                 {details.ocr?.text && (
                   <details className="admin-ocr-text">
@@ -615,20 +683,28 @@ function AdminVerificationPage() {
                   <p>
                     Access is recorded in the administrator audit trail.
                   </p>
+                  {details.submission.document_deleted_at && (
+                    <p className="admin-document-deleted-note">
+                      Document purged by retention policy
+                      {details.submission.deletion_reason
+                        ? ` (${String(details.submission.deletion_reason)})`
+                        : '.'}
+                    </p>
+                  )}
                 </div>
 
                 <button
                   type="button"
                   className="admin-secondary-button"
                   onClick={() => void openDocument()}
-                  disabled={documentLoading}
+                  disabled={documentLoading || Boolean(details.submission.document_deleted_at)}
                 >
                   {documentLoading ? (
                     <LoaderCircle size={15} className="admin-spin" />
                   ) : (
                     <FileText size={15} />
                   )}
-                  Load document
+                  {details.submission.document_deleted_at ? 'Document purged' : 'Load document'}
                 </button>
               </div>
 

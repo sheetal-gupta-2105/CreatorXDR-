@@ -517,6 +517,95 @@
   .admin-ocr-text pre {
     margin-top: 12px;
   }
+
+  .admin-correction-warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 10px 12px;
+    color: #fcd34d;
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(245, 158, 11, 0.36);
+    border-radius: 7px;
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  .admin-ocr-comparison {
+    margin-top: 13px;
+    border: 1px solid #25364b;
+    border-radius: 7px;
+    background: #0d1521;
+    overflow: hidden;
+  }
+
+  .admin-ocr-comparison-header,
+  .admin-ocr-comparison-row {
+    display: grid;
+    grid-template-columns: 1.1fr 1.2fr 1.2fr auto;
+    gap: 10px;
+    align-items: center;
+    padding: 8px 12px;
+    font-size: 10px;
+  }
+
+  .admin-ocr-comparison-header {
+    background: #132033;
+    border-bottom: 1px solid #25364b;
+    color: #8ea5bf;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .admin-ocr-comparison-row {
+    border-bottom: 1px solid rgba(37, 54, 75, 0.65);
+    color: #c5d6e8;
+  }
+
+  .admin-ocr-comparison-row:last-child {
+    border-bottom: none;
+  }
+
+  .admin-ocr-comparison-row.is-changed {
+    background: rgba(245, 158, 11, 0.08);
+  }
+
+  .admin-ocr-field-label {
+    color: #8ea5bf;
+    font-weight: 600;
+  }
+
+  .admin-ocr-field-value {
+    font-family: 'SFMono-Regular', Consolas, monospace;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-ocr-changed-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.16);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #fcd34d;
+    font-size: 9px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .admin-ocr-unconfirmed-note {
+    margin: 10px 0 0;
+    color: #8ea5bf;
+    font-size: 10px;
+  }
+
+  .admin-document-deleted-note {
+    margin-top: 6px;
+    color: #fca5a5 !important;
+    font-weight: 600;
+  }
   
   /* =========================================================
      DOCUMENT PREVIEW
