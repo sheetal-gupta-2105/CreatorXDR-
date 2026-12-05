@@ -493,6 +493,61 @@
     color: var(--cx-green-text);
     font-size: 10px;
   }
+
+  .identity-confirm-box {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    background: var(--cx-surface-muted);
+    border: 1px solid var(--cx-border);
+    border-radius: 11px;
+  }
+
+  .identity-confirm-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .identity-confidence-label {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 650;
+    color: var(--cx-primary);
+    background: var(--cx-primary-soft);
+    border: 1px solid var(--cx-primary-soft-border);
+  }
+
+  .identity-confirm-note {
+    margin: 0;
+    padding: 10px 12px;
+    color: var(--cx-amber-text);
+    background: var(--cx-amber-bg);
+    border: 1px solid var(--cx-border);
+    border-radius: 8px;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .identity-field-meta {
+    display: block;
+    margin-top: 4px;
+    color: var(--cx-text-secondary);
+    font-size: 11px;
+  }
+
+  .identity-quarantine-note {
+    margin: 8px 0 0;
+    color: var(--cx-red-text);
+    font-size: 11px;
+    line-height: 1.45;
+  }
   
   .identity-spinner {
     animation: identity-spin 1s linear infinite;

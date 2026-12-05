@@ -103,6 +103,27 @@ export type DemoIdentitySubmission = {
   reviewedAt: string | null
 }
 
+export const DEMO_IDENTITY_OCR_SAMPLE = {
+  document_number: 'ABCDE1234F',
+  detected_type: 'PAN_CARD',
+  full_name: 'Creator Demo',
+  date_of_birth: '1994-05-15',
+  expiry_date: '',
+  confidence: {
+    average_confidence: 92.4,
+    level: 'HIGH',
+  },
+  validation: {
+    valid: true,
+    checks: {
+      document_number: 'VALID',
+      full_name: 'VALID',
+      date_of_birth: 'VALID',
+    },
+    errors: [] as string[],
+  },
+}
+
 export type DemoAdminQueueItem = {
   id: string
   userEmail: string
