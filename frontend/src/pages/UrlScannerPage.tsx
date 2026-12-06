@@ -406,6 +406,8 @@ export default function UrlScannerPage() {
                         type="button"
                         className={`urlscan-history-item${isSelected ? ' is-selected' : ''}`}
                         onClick={() => setActiveResult(item)}
+                        aria-pressed={isSelected}
+                        aria-label={`Inspect scan for ${item.normalized_url}`}
                       >
                         <span className="urlscan-history-url">{item.normalized_url}</span>
                         <span className="urlscan-history-meta">
@@ -447,6 +449,23 @@ export default function UrlScannerPage() {
                 )}
               </>
             )}
+          </div>
+
+          <div className="urlscan-card" aria-labelledby="urlscan-how-heading">
+            <div className="urlscan-card-head">
+              <h3 id="urlscan-how-heading">How it works</h3>
+            </div>
+            <ul className="urlscan-how-list">
+              <li>
+                Checks the link&apos;s structure only (scheme, host labels, IP literals, hyphens, digits, keywords, and TLD).
+              </li>
+              <li>
+                Never opens, fetches, or resolves the link on the network.
+              </li>
+              <li>
+                Has no live reputation feed; results are structural indicators for review, not a safety verdict.
+              </li>
+            </ul>
           </div>
         </div>
       </div>

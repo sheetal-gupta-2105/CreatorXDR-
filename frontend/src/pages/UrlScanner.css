@@ -375,6 +375,17 @@
   border-radius: var(--cx-radius-sm);
 }
 
+.urlscan-how-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--cx-text-secondary);
+  line-height: 1.5;
+}
+
 .urlscan-spin {
   animation: urlscanSpin 0.9s linear infinite;
 }
