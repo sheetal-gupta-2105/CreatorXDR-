@@ -6,6 +6,7 @@ import AdminVerificationPage from './pages/AdminVerificationPage'
 import AdminBlockchainPage from './pages/AdminBlockchainPage'
 import { getThreatDetections } from './services/threatApi'
 import AuditTrailPage from './pages/AuditTrailPage'
+import UrlScannerPage from './pages/UrlScannerPage'
 import SecurityReportsPage from './pages/SecurityReportsPage'
 import SettingsPage from './pages/SettingsPage'
 import ConnectedAccountsPage from './pages/ConnectedAccountsPage'
@@ -20,6 +21,7 @@ import {
   ChevronDown,
   CircleHelp,
   Fingerprint,
+  Globe,
   LayoutDashboard,
   LockKeyhole,
   Menu,
@@ -82,6 +84,12 @@ const navigation: NavigationItem[] = [
     label: 'Threat monitoring',
     path: '/threats',
     icon: ScanSearch,
+    section: 'SECURITY',
+  },
+  {
+    label: 'URL scanner',
+    path: '/url-scanner',
+    icon: Globe,
     section: 'SECURITY',
   },
   {
@@ -1486,6 +1494,11 @@ function WorkspaceLayout() {
   path="/audit"
   element={<AuditTrailPage />}
 />
+
+          <Route
+            path="/url-scanner"
+            element={<UrlScannerPage />}
+          />
 
           <Route
             path="/settings"
