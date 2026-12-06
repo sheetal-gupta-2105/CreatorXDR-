@@ -22,6 +22,7 @@ from app.models import (
     AdminAuditLog,
     MerkleBatch,
     MerkleBatchLeaf,
+    UrlScan,
 )
 
 from app.routes import (
@@ -32,6 +33,7 @@ from app.routes import (
     admin_blockchain_bp,
     threats_bp,
     audit_bp,
+    url_scans_bp,
 )
 
 from app.services.auth_service import (
@@ -218,6 +220,12 @@ def create_app(test_config=None):
         url_prefix="/api/threats",
     )
 
+    # Register URL scanner routes
+    app.register_blueprint(
+        url_scans_bp,
+        url_prefix="/api/url-scans",
+    )
+
     # Secure administrator creation command
     @app.cli.command("create-admin")
     def create_admin():
@@ -373,6 +381,43 @@ def create_app(test_config=None):
             f"orphans_deleted={summary['orphans_deleted']}, "
             f"missing_files={summary['missing_files']}, "
             f"skipped={summary['skipped']}"
+        )
+
+    @app.cli.command("cleanup-url-scans")
+    @click.option(
+        "--dry-run",
+        is_flag=True,
+        default=False,
+        help="Report eligible expired URL scan records without deleting.",
+    )
+    @click.option(
+        "--retention-days",
+        type=int,
+        default=None,
+        help="Override URLSCAN_RETENTION_DAYS.",
+    )
+    def cleanup_url_scans_command(dry_run, retention_days):
+        """Safely clean up expired URL scan records."""
+        from app.services.url_scanner.retention import cleanup_url_scans
+
+        days = (
+            retention_days
+            if retention_days is not None
+            else app.config.get("URLSCAN_RETENTION_DAYS", 90)
+        )
+        try:
+            summary = cleanup_url_scans(
+                retention_days=days,
+                dry_run=dry_run,
+            )
+        except ValueError as exc:
+            raise click.ClickException(str(exc)) from exc
+
+        click.echo(
+            f"URL scan cleanup ({'DRY RUN' if dry_run else 'APPLIED'}): "
+            f"eligible={summary['eligible']}, "
+            f"deleted={summary['deleted']}, "
+            f"retention_days={summary['retention_days']}"
         )
 
     # Handle oversized document uploads

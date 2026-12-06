@@ -11,6 +11,7 @@ from app.models.verification import (
 
 from app.models.ocr_result import OCRResult
 from app.models.admin_audit import AdminAuditLog
+from app.models.url_scan import UrlScan
 
 __all__ = [
     "User",
@@ -27,4 +28,5 @@ __all__ = [
     "CreatorSocialProfile",
     "MonitoredProfile",
     "ThreatDetection",
+    "UrlScan",
 ]

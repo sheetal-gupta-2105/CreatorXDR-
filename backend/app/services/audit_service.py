@@ -28,6 +28,7 @@ ALLOWED_RESOURCE_TYPES = {
     "VERIFICATION_SUBMISSION",
     "SECURITY_REPORT",
     "AUDIT_EVENT",
+    "URL_SCAN",
 }
 
 # IMPORTANT: batch_service.py currently selects all AdminAuditLog rows matching
@@ -54,6 +55,8 @@ AUDIT_EVENT_TYPES = {
     "DOCUMENT_RETENTION_PURGED",
     "IDENTITY_DOCUMENT_RETENTION_RUN",
     "THREAT_IMAGE_RETENTION_RUN",
+    "URL_SCANNED",
+    "URL_SCAN_RETENTION_RUN",
 }
 
 ALLOWED_OUTCOMES = {
@@ -123,6 +126,8 @@ ALLOWED_METADATA_KEYS = {
     "missing_files",
     "skipped",
     "retention_days",
+    "risk_score",
+    "signal_count",
 }
 
 

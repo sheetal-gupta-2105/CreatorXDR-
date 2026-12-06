@@ -58,3 +58,31 @@ def execute_identity_retention_job(
     app = create_app()
     with app.app_context():
         return _run_with_app(app)
+
+
+def execute_url_scan_retention_job(
+    *,
+    dry_run: bool = False,
+    retention_days: Optional[int] = None,
+) -> dict:
+    """RQ worker entrypoint for URL scan retention cleanup."""
+    from flask import current_app, has_app_context
+    from app import create_app
+    from app.services.url_scanner.retention import cleanup_url_scans
+
+    def _run_with_app(app):
+        return cleanup_url_scans(
+            retention_days=(
+                retention_days
+                if retention_days is not None
+                else app.config.get("URLSCAN_RETENTION_DAYS", 90)
+            ),
+            dry_run=dry_run,
+        )
+
+    if has_app_context():
+        return _run_with_app(current_app)
+
+    app = create_app()
+    with app.app_context():
+        return _run_with_app(app)
