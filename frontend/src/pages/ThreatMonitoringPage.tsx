@@ -35,6 +35,9 @@ import type {
   SocialProfile,
   ThreatDetection,
 } from '../services/threatApi'
+import { useAuth } from '../context/AuthContext'
+import { useDataMode } from '../context/DataModeContext'
+import { mapDemoDetection, mapDemoProfile } from '../demo/demoMappers'
 import './ThreatMonitoring.css'
 
 const PLATFORMS: SocialPlatform[] = [
@@ -465,8 +468,21 @@ function DetectionDetails({
 }
 
 export default function ThreatMonitoringPage() {
-  const [profiles, setProfiles] = useState<SocialProfile[]>([])
-  const [detections, setDetections] = useState<ThreatDetection[]>([])
+  const { user } = useAuth()
+  const {
+    isDemo,
+    dataset,
+    createDemoReferenceProfile,
+    analyzeDemoCandidate,
+    updateDemoThreatStatus,
+    showToast,
+  } = useDataMode()
+  const isEligibleCreator =
+    user?.role?.toUpperCase() === 'CREATOR' && Boolean(user.email_verified)
+  const canAccess = isEligibleCreator || isDemo
+
+  const [liveProfiles, setLiveProfiles] = useState<SocialProfile[]>([])
+  const [liveDetections, setLiveDetections] = useState<ThreatDetection[]>([])
   const [selectedDetectionId, setSelectedDetectionId] = useState<string | null>(null)
   const [selectedReferenceId, setSelectedReferenceId] = useState('')
   const [loading, setLoading] = useState(true)
@@ -480,7 +496,48 @@ export default function ThreatMonitoringPage() {
   const [notice, setNotice] = useState('')
   const [search, setSearch] = useState('')
   const [uploadingReferenceId, setUploadingReferenceId] = useState<string | null>(null)
+
+  const profiles = useMemo(
+    () =>
+      isDemo
+        ? dataset.threats.profiles.map(mapDemoProfile)
+        : liveProfiles,
+    [isDemo, dataset.threats.profiles, liveProfiles],
+  )
+
+  const detections = useMemo(
+    () =>
+      isDemo
+        ? dataset.threats.detections.map((d) =>
+            mapDemoDetection(d, dataset.threats.profiles),
+          )
+        : liveDetections,
+    [isDemo, dataset.threats.detections, dataset.threats.profiles, liveDetections],
+  )
+
+  const effectiveReferenceId = useMemo(() => {
+    if (
+      selectedReferenceId &&
+      profiles.some((profile) => profile.id === selectedReferenceId)
+    ) {
+      return selectedReferenceId
+    }
+    return profiles[0]?.id ?? ''
+  }, [profiles, selectedReferenceId])
+
   const loadDashboard = useCallback(async (refresh = false) => {
+    if (isDemo) {
+      setLoading(false)
+      setRefreshing(false)
+      setError('')
+      return
+    }
+
+    if (!isEligibleCreator) {
+      setLoading(false)
+      return
+    }
+
     if (refresh) setRefreshing(true)
     else setLoading(true)
 
@@ -492,8 +549,8 @@ export default function ThreatMonitoringPage() {
         getThreatDetections(),
       ])
 
-      setProfiles(profileData)
-      setDetections(detectionData.detections)
+      setLiveProfiles(profileData)
+      setLiveDetections(detectionData.detections)
 
       setSelectedReferenceId((current) => {
         if (current && profileData.some((profile) => profile.id === current)) {
@@ -507,11 +564,14 @@ export default function ThreatMonitoringPage() {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [])
+  }, [isDemo, isEligibleCreator])
 
   useEffect(() => {
+    if (!canAccess) {
+      return
+    }
     void loadDashboard()
-  }, [loadDashboard])
+  }, [canAccess, loadDashboard])
 
   const selectedDetection = useMemo(
     () => detections.find((item) => item.id === selectedDetectionId) ?? null,
@@ -550,6 +610,10 @@ export default function ThreatMonitoringPage() {
     image?: File,
   ) {
     if (!image) return
+    if (isDemo) {
+      showToast('Profile image upload is simulated in demo mode.')
+      return
+    }
 
     setUploadingReferenceId(profileId)
     setError('')
@@ -561,7 +625,7 @@ export default function ThreatMonitoringPage() {
         image,
       )
 
-      setProfiles((current) =>
+      setLiveProfiles((current) =>
         current.map((profile) =>
           profile.id === profileId ? updatedProfile : profile,
         ),
@@ -578,6 +642,14 @@ export default function ThreatMonitoringPage() {
     profile: ProfileInput,
     image?: File,
   ) {
+    if (isDemo) {
+      createDemoReferenceProfile(profile)
+      setShowReferenceForm(false)
+      setNotice('Simulated reference profile added (demo session).')
+      showToast('Simulated reference profile added.')
+      return
+    }
+
     setSavingProfile(true)
     setError('')
     setNotice('')
@@ -585,7 +657,7 @@ export default function ThreatMonitoringPage() {
     try {
       const created = await createReferenceProfile(profile, image)
 
-      setProfiles((current) => [created, ...current])
+      setLiveProfiles((current) => [created, ...current])
       setSelectedReferenceId(created.id)
       setShowReferenceForm(false)
       setNotice('Your reference profile has been saved.')
@@ -598,8 +670,20 @@ export default function ThreatMonitoringPage() {
     profile: ProfileInput,
     image?: File,
   ) {
-    if (!selectedReferenceId) {
+    if (!effectiveReferenceId) {
       setError('Add a genuine reference profile before analyzing candidates.')
+      return
+    }
+
+    if (isDemo) {
+      const newDetId = analyzeDemoCandidate({
+        reference_profile_id: effectiveReferenceId,
+        candidate_profile: profile,
+      })
+      setSelectedDetectionId(newDetId)
+      setShowAnalysisForm(false)
+      setNotice('Simulated candidate analysis complete (demo session).')
+      showToast('Simulated candidate analysis added.')
       return
     }
 
@@ -610,13 +694,13 @@ export default function ThreatMonitoringPage() {
     try {
       const detection = await analyzeCandidateProfile(
         {
-          reference_profile_id: selectedReferenceId,
+          reference_profile_id: effectiveReferenceId,
           candidate_profile: profile,
         },
         image,
       )
 
-      setDetections((current) => [detection, ...current])
+      setLiveDetections((current) => [detection, ...current])
       setSelectedDetectionId(detection.id)
       setShowAnalysisForm(false)
       setNotice('Candidate profile analyzed successfully.')
@@ -628,12 +712,19 @@ export default function ThreatMonitoringPage() {
   async function handleStatusChange(status: InvestigationStatus) {
     if (!selectedDetection) return
 
+    if (isDemo) {
+      updateDemoThreatStatus(selectedDetection.id, status)
+      setNotice(`Simulated status updated to ${statusLabel(status)}.`)
+      showToast(`Detection status updated to ${statusLabel(status)} (demo).`)
+      return
+    }
+
     setUpdatingStatus(true)
     setError('')
 
     try {
       const updated = await updateThreatStatus(selectedDetection.id, status)
-      setDetections((current) =>
+      setLiveDetections((current) =>
         current.map((item) => item.id === updated.id ? {
           ...item,
           ...updated,
@@ -648,6 +739,22 @@ export default function ThreatMonitoringPage() {
     } finally {
       setUpdatingStatus(false)
     }
+  }
+
+  if (!canAccess) {
+    return (
+      <div className="page-content threat-page">
+        <div className="panel threat-empty-state" role="alert">
+          <div className="threat-empty-icon">
+            <ShieldAlert size={25} />
+          </div>
+          <h3>Access denied</h3>
+          <p>
+            Threat monitoring is only available to email-verified creator accounts.
+          </p>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -667,9 +774,10 @@ export default function ThreatMonitoringPage() {
         </div>
 
         <div className="threat-heading-actions">
+          {isDemo && <span className="demo-tag">Simulated</span>}
           <span className="threat-live-label">
             <span />
-            MANUAL ANALYSIS
+            {isDemo ? 'DEMO SESSION' : 'MANUAL ANALYSIS'}
           </span>
           <button
             type="button"
@@ -760,7 +868,7 @@ export default function ThreatMonitoringPage() {
   {profiles.map((profile) => (
     <div
       key={profile.id}
-      className={`threat-profile-row ${selectedReferenceId === profile.id ? 'selected' : ''}`}
+      className={`threat-profile-row ${effectiveReferenceId === profile.id ? 'selected' : ''}`}
     >
       <button
         type="button"
@@ -781,7 +889,7 @@ export default function ThreatMonitoringPage() {
           </small>
         </span>
 
-        {selectedReferenceId === profile.id && (
+        {effectiveReferenceId === profile.id && (
           <CheckCircle2 size={17} className="threat-selected-icon" />
         )}
       </button>
@@ -851,8 +959,8 @@ export default function ThreatMonitoringPage() {
           <div className="threat-selected-reference">
             <span>Comparing against</span>
             <strong>
-              {profiles.find((item) => item.id === selectedReferenceId)
-                ? `@${profiles.find((item) => item.id === selectedReferenceId)?.username}`
+              {profiles.find((item) => item.id === effectiveReferenceId)
+                ? `@${profiles.find((item) => item.id === effectiveReferenceId)?.username}`
                 : 'No reference profile selected'}
             </strong>
           </div>
@@ -861,14 +969,14 @@ export default function ThreatMonitoringPage() {
             type="button"
             className="primary-button threat-analyze-button"
             onClick={() => setShowAnalysisForm((current) => !current)}
-            disabled={!selectedReferenceId || analyzing}
+            disabled={!effectiveReferenceId || analyzing}
           >
             <Search size={16} />
             Analyze candidate profile
             <ChevronRight size={16} />
           </button>
 
-          {!selectedReferenceId && (
+          {!effectiveReferenceId && (
             <p className="threat-inline-hint">
               Add a genuine profile first to enable analysis.
             </p>

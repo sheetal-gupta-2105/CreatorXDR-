@@ -6,7 +6,10 @@ import AdminVerificationPage from './pages/AdminVerificationPage'
 import AdminBlockchainPage from './pages/AdminBlockchainPage'
 import { getThreatDetections } from './services/threatApi'
 import AuditTrailPage from './pages/AuditTrailPage'
+import UrlScannerPage from './pages/UrlScannerPage'
 import SecurityReportsPage from './pages/SecurityReportsPage'
+import SettingsPage from './pages/SettingsPage'
+import ConnectedAccountsPage from './pages/ConnectedAccountsPage'
 import {
   Activity,
   AlertTriangle,
@@ -18,13 +21,16 @@ import {
   ChevronDown,
   CircleHelp,
   Fingerprint,
+  Globe,
   LayoutDashboard,
   LockKeyhole,
   Menu,
+  Moon,
   Settings,
   Shield,
   ShieldCheck,
   ShieldAlert,
+  Sun,
   Users,
   X,
   FileClock,
@@ -34,14 +40,18 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import {
-  BrowserRouter,
   NavLink,
   Route,
   Routes,
   useLocation,
+  useNavigate,
 } from 'react-router-dom'
 import IdentityPage from './pages/IdentityPage'
+import ForgotPasswordPage from './pages/ForgotPasswordPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
 import { useAuth } from './context/AuthContext'
+import { useDataMode } from './context/DataModeContext'
+import { useTheme } from './context/ThemeContext'
 import './App.css'
 
 type NavigationItem = {
@@ -74,6 +84,12 @@ const navigation: NavigationItem[] = [
     label: 'Threat monitoring',
     path: '/threats',
     icon: ScanSearch,
+    section: 'SECURITY',
+  },
+  {
+    label: 'URL scanner',
+    path: '/url-scanner',
+    icon: Globe,
     section: 'SECURITY',
   },
   {
@@ -125,63 +141,76 @@ function getInitials(name: string): string {
 }
 
 function Sidebar({
+  desktopOpen,
   mobileOpen,
   onClose,
 }: {
+  desktopOpen: boolean
   mobileOpen: boolean
   onClose: () => void
 }) {
   const { logout, user } = useAuth()
+  const { isDemo, demoFullName, dataset } = useDataMode()
+
+  const canPollThreats =
+    user?.role?.toUpperCase() === 'CREATOR' && Boolean(user.email_verified)
 
   const [activeThreatCount, setActiveThreatCount] =
     useState<number | null>(null)
 
-  
-useEffect(() => {
-  if (user?.role?.toUpperCase() !== 'CREATOR') {
-    setActiveThreatCount(null)
-    return
-  }
-
-  let isMounted = true
-
-  const fetchThreatCount = async () => {
-    try {
-      const response = await getThreatDetections()
-
-      const activeCount = response.detections.filter(
-        (detection) =>
-          !['SAFE', 'DISMISSED'].includes(
-            detection.investigation_status.toUpperCase(),
-          ),
-      ).length
-
-      if (isMounted) {
-        setActiveThreatCount(activeCount)
-      }
-    } catch {
-      // Keep navigation usable if threat data is unavailable.
+  useEffect(() => {
+    if (!canPollThreats || isDemo) {
+      return
     }
-  }
 
-  void fetchThreatCount()
+    let isMounted = true
 
-  const intervalId = window.setInterval(
-    fetchThreatCount,
-    30_000,
-  )
+    const fetchThreatCount = async () => {
+      try {
+        const response = await getThreatDetections()
 
-  return () => {
-    isMounted = false
-    window.clearInterval(intervalId)
-  }
-}, [user?.role])
+        const activeCount = response.detections.filter(
+          (detection) =>
+            !['SAFE', 'DISMISSED'].includes(
+              detection.investigation_status.toUpperCase(),
+            ),
+        ).length
 
+        if (isMounted) {
+          setActiveThreatCount(activeCount)
+        }
+      } catch {
+        // Keep navigation usable if threat data is unavailable.
+      }
+    }
+
+    void fetchThreatCount()
+
+    const intervalId = window.setInterval(
+      fetchThreatCount,
+      30_000,
+    )
+
+    return () => {
+      isMounted = false
+      window.clearInterval(intervalId)
+    }
+  }, [canPollThreats, isDemo, user?.id])
+
+  const demoThreatCount = dataset.threats.detections.filter(
+    (d) => !['SAFE', 'DISMISSED'].includes(d.status),
+  ).length
+
+  const visibleThreatCount = isDemo
+    ? demoThreatCount
+    : canPollThreats
+      ? activeThreatCount
+      : null
 
   const isAdmin = user?.role?.toUpperCase() === 'ADMIN'
 
   const displayName = getDisplayName(
-    user?.full_name,
+    isDemo && demoFullName ? demoFullName : user?.full_name,
     user?.email,
   )
 
@@ -220,13 +249,16 @@ useEffect(() => {
             </span>
           </div>
 
-          <button
-            className="icon-button sidebar-close"
-            onClick={onClose}
-            aria-label="Close navigation"
-          >
-            <X size={19} />
-          </button>
+          {(desktopOpen || mobileOpen) && (
+            <button
+              type="button"
+              className="icon-button sidebar-close"
+              onClick={onClose}
+              aria-label="Close navigation"
+            >
+              <X size={19} />
+            </button>
+          )}
         </div>
 
         <div className="workspace-switcher">
@@ -255,7 +287,11 @@ useEffect(() => {
               </p>
 
               {navigation
-                .filter((item) => item.section === section)
+                .filter(
+                  (item) =>
+                    item.section === section &&
+                    (item.path !== '/threats' || canPollThreats),
+                )
                 .map((item) => {
                   const Icon = item.icon
 
@@ -276,12 +312,12 @@ useEffect(() => {
                       <span>{item.label}</span>
 
                       {item.path === '/threats' &&
-  activeThreatCount !== null &&
-  activeThreatCount > 0 && (
+  visibleThreatCount !== null &&
+  visibleThreatCount > 0 && (
     <span className="nav-count">
-      {activeThreatCount > 99
+      {visibleThreatCount > 99
         ? '99+'
-        : activeThreatCount}
+        : visibleThreatCount}
     </span>
   )}
                     </NavLink>
@@ -346,7 +382,8 @@ useEffect(() => {
             </div>
 
             <button
-              className="icon-button profile-menu"
+              type="button"
+              className="icon-button profile-menu-trigger"
               aria-label="Profile menu"
             >
               <MoreIcon />
@@ -369,17 +406,23 @@ function MoreIcon() {
 }
 
 function Topbar({
+  currentPage,
+  desktopOpen,
   onMenuClick,
 }: {
+  currentPage: string
+  desktopOpen: boolean
   onMenuClick: () => void
 }) {
   const [notificationsOpen, setNotificationsOpen] =
     useState(false)
 
   const { user } = useAuth()
+  const { mode, isDemo, setMode, demoFullName } = useDataMode()
+  const { resolvedTheme, toggleTheme } = useTheme()
 
   const displayName = getDisplayName(
-    user?.full_name,
+    isDemo && demoFullName ? demoFullName : user?.full_name,
     user?.email,
   )
 
@@ -389,7 +432,8 @@ function Topbar({
     <header className="topbar">
       <div className="topbar-left">
         <button
-          className="icon-button mobile-menu-button"
+          type="button"
+          className={`icon-button mobile-menu-button ${!desktopOpen ? 'desktop-menu-visible' : ''}`}
           onClick={onMenuClick}
           aria-label="Open navigation"
         >
@@ -399,15 +443,58 @@ function Topbar({
         <div className="breadcrumb">
           <span>Workspace</span>
           <span className="breadcrumb-separator">/</span>
-          <strong>Overview</strong>
+          <strong>{currentPage}</strong>
         </div>
       </div>
 
       <div className="topbar-actions">
+        <div
+          className="data-mode-toggle"
+          role="group"
+          aria-label="Data mode"
+        >
+          <button
+            type="button"
+            className={`data-mode-option ${mode === 'live' ? 'active' : ''}`}
+            aria-pressed={mode === 'live'}
+            onClick={() => setMode('live')}
+          >
+            <span className="data-mode-dot data-mode-dot-live" aria-hidden="true" />
+            <span>Live</span>
+          </button>
+          <button
+            type="button"
+            className={`data-mode-option ${mode === 'demo' ? 'active' : ''}`}
+            aria-pressed={mode === 'demo'}
+            onClick={() => setMode('demo')}
+          >
+            <span className="data-mode-dot data-mode-dot-demo" aria-hidden="true" />
+            <span>Demo</span>
+          </button>
+        </div>
+
         <div className="system-status">
           <span className="status-dot" />
           Systems operational
         </div>
+
+        <button
+          type="button"
+          className="icon-button theme-toggle-button"
+          onClick={toggleTheme}
+          aria-label={
+            resolvedTheme === 'dark'
+              ? 'Switch to light theme'
+              : 'Switch to dark theme'
+          }
+          title={
+            resolvedTheme === 'dark'
+              ? 'Switch to light theme'
+              : 'Switch to dark theme'
+          }
+        >
+          {resolvedTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+        </button>
 
         <div className="notification-wrapper">
           <button
@@ -525,6 +612,7 @@ function MetricCard({
 }
 
 function SecurityScore() {
+  const navigate = useNavigate()
   return (
     <section className="panel score-panel">
       <div className="panel-heading">
@@ -587,8 +675,9 @@ function SecurityScore() {
           </p>
 
           <button
+            type="button"
             className="text-action"
-            onClick={() => window.location.assign('/reports')}
+            onClick={() => navigate('/reports')}
           >
             View security report <ArrowRight size={15} />
           </button>
@@ -625,6 +714,8 @@ function SecurityScore() {
 }
 
 function ActivityPanel() {
+  const navigate = useNavigate()
+  const { isDemo } = useDataMode()
   const events = [
     {
       icon: ShieldCheck,
@@ -633,6 +724,7 @@ function ActivityPanel() {
       description: 'Your verification profile is ready to be completed.',
       time: 'Getting started',
       status: 'INFO',
+      to: '/identity',
     },
     {
       icon: LockKeyhole,
@@ -641,6 +733,7 @@ function ActivityPanel() {
       description: 'Local account security services are available.',
       time: 'Getting started',
       status: 'INFO',
+      to: '/audit',
     },
     {
       icon: AlertTriangle,
@@ -649,6 +742,7 @@ function ActivityPanel() {
       description: 'Illustrative event. No URL has been analyzed.',
       time: 'Demo event',
       status: 'DEMO',
+      to: '/threats',
     },
   ]
 
@@ -667,7 +761,32 @@ function ActivityPanel() {
         {events.map((event, index) => {
           const Icon = event.icon
 
-          return (
+          return isDemo ? (
+            <button
+              type="button"
+              className="activity-item activity-item-button"
+              key={event.title}
+              onClick={() => navigate(event.to)}
+            >
+              <div className={`activity-icon ${event.tone}`}>
+                <Icon size={17} />
+              </div>
+
+              <div className="activity-copy">
+                <strong>{event.title}</strong>
+                <p>{event.description}</p>
+                <span>{event.time}</span>
+              </div>
+
+              <span
+                className={`activity-status ${
+                  index === 2 ? 'activity-demo' : ''
+                }`}
+              >
+                {event.status}
+              </span>
+            </button>
+          ) : (
             <div className="activity-item" key={event.title}>
               <div className={`activity-icon ${event.tone}`}>
                 <Icon size={17} />
@@ -692,8 +811,9 @@ function ActivityPanel() {
       </div>
 
       <button
+        type="button"
         className="panel-footer-action"
-        onClick={() => window.location.assign('/audit')}
+        onClick={() => navigate('/audit')}
       >
         View activity history <ArrowRight size={15} />
       </button>
@@ -702,11 +822,13 @@ function ActivityPanel() {
 }
 
 function SetupPanel() {
+  const navigate = useNavigate()
+  const { isDemo } = useDataMode()
   const steps = [
-    { label: 'Create your account', complete: true },
-    { label: 'Verify your identity', complete: false },
-    { label: 'Connect creator accounts', complete: false },
-    { label: 'Activate threat monitoring', complete: false },
+    { label: 'Create your account', complete: true, to: null },
+    { label: 'Verify your identity', complete: false, to: '/identity' },
+    { label: 'Connect creator accounts', complete: false, to: '/accounts' },
+    { label: 'Activate threat monitoring', complete: false, to: '/threats' },
   ]
 
   return (
@@ -729,37 +851,63 @@ function SetupPanel() {
       </div>
 
       <div className="setup-steps">
-        {steps.map((step, index) => (
-          <div
-            className={`setup-step ${
-              step.complete ? 'step-complete' : ''
-            }`}
-            key={step.label}
-          >
-            <span className="step-indicator">
-              {step.complete ? (
-                <ShieldCheck size={15} />
-              ) : (
-                index + 1
+        {steps.map((step, index) =>
+          isDemo && step.to ? (
+            <button
+              type="button"
+              className={`setup-step setup-step-button ${
+                step.complete ? 'step-complete' : ''
+              }`}
+              key={step.label}
+              onClick={() => navigate(step.to!)}
+            >
+              <span className="step-indicator">
+                {step.complete ? (
+                  <ShieldCheck size={15} />
+                ) : (
+                  index + 1
+                )}
+              </span>
+
+              <span>{step.label}</span>
+
+              {!step.complete && index === 1 && (
+                <span className="step-next">NEXT</span>
               )}
-            </span>
+            </button>
+          ) : (
+            <div
+              className={`setup-step ${
+                step.complete ? 'step-complete' : ''
+              }`}
+              key={step.label}
+            >
+              <span className="step-indicator">
+                {step.complete ? (
+                  <ShieldCheck size={15} />
+                ) : (
+                  index + 1
+                )}
+              </span>
 
-            <span>{step.label}</span>
+              <span>{step.label}</span>
 
-            {step.complete && (
-              <span className="step-done">DONE</span>
-            )}
+              {step.complete && (
+                <span className="step-done">DONE</span>
+              )}
 
-            {!step.complete && index === 1 && (
-              <span className="step-next">NEXT</span>
-            )}
-          </div>
-        ))}
+              {!step.complete && index === 1 && (
+                <span className="step-next">NEXT</span>
+              )}
+            </div>
+          ),
+        )}
       </div>
 
       <button
+        type="button"
         className="primary-button"
-        onClick={() => window.location.assign('/identity')}
+        onClick={() => navigate('/identity')}
       >
         Continue setup <ArrowRight size={16} />
       </button>
@@ -769,6 +917,15 @@ function SetupPanel() {
 
 function Dashboard() {
   const { user } = useAuth()
+  const { isDemo, dataset, connectedAccounts } = useDataMode()
+  const navigate = useNavigate()
+
+  const connectedCount = Object.values(connectedAccounts).filter(
+    (a) => a.connected,
+  ).length
+  const activeAlerts = dataset.threats.detections.filter(
+    (d) => !['SAFE', 'DISMISSED'].includes(d.status),
+  ).length
 
   const hour = new Date().getHours()
 
@@ -826,8 +983,8 @@ function Dashboard() {
       <div className="metrics-grid">
         <MetricCard
           label="Security score"
-          value="82/100"
-          detail="4 pts"
+          value={isDemo ? `${dataset.overview.securityScore}/100` : '82/100'}
+          detail={isDemo ? dataset.overview.scoreDelta : '4 pts'}
           icon={ShieldCheck}
           tone="green"
           trend="up"
@@ -835,16 +992,16 @@ function Dashboard() {
 
         <MetricCard
           label="Connected accounts"
-          value="0"
-          detail="Ready to connect"
+          value={isDemo ? String(connectedCount) : '0'}
+          detail={isDemo ? 'Simulated connections' : 'Ready to connect'}
           icon={Users}
           tone="blue"
         />
 
         <MetricCard
           label="Threat alerts"
-          value="02"
-          detail="Sample alerts"
+          value={isDemo ? String(activeAlerts).padStart(2, '0') : '02'}
+          detail={isDemo ? 'Simulated alerts' : 'Sample alerts'}
           icon={ShieldAlert}
           tone="amber"
           trend="down"
@@ -852,8 +1009,12 @@ function Dashboard() {
 
         <MetricCard
           label="Identity status"
-          value="Pending"
-          detail="Verification required"
+          value={isDemo ? dataset.overview.identityStatusLabel : 'Pending'}
+          detail={
+            isDemo
+              ? dataset.overview.identityStatusDetail
+              : 'Verification required'
+          }
           icon={Fingerprint}
           tone="violet"
         />
@@ -878,44 +1039,101 @@ function Dashboard() {
           </div>
 
           <div className="toolkit-list">
-            <div className="toolkit-item">
-              <div className="toolkit-icon toolkit-blue">
-                <ScanSearch size={17} />
-              </div>
+            {isDemo ? (
+              <>
+                <button
+                  type="button"
+                  className="toolkit-item toolkit-item-button"
+                  onClick={() => navigate('/threats')}
+                >
+                  <div className="toolkit-icon toolkit-blue">
+                    <ScanSearch size={17} />
+                  </div>
 
-              <div>
-                <strong>Phishing analysis</strong>
-                <span>Inspect suspicious links</span>
-              </div>
+                  <div>
+                    <strong>Phishing analysis</strong>
+                    <span>Inspect suspicious links</span>
+                  </div>
 
-              <span className="toolkit-state">AVAILABLE</span>
-            </div>
+                  <span className="toolkit-state">AVAILABLE</span>
+                </button>
 
-            <div className="toolkit-item">
-              <div className="toolkit-icon toolkit-violet">
-                <Fingerprint size={17} />
-              </div>
+                <button
+                  type="button"
+                  className="toolkit-item toolkit-item-button"
+                  onClick={() => navigate('/identity')}
+                >
+                  <div className="toolkit-icon toolkit-violet">
+                    <Fingerprint size={17} />
+                  </div>
 
-              <div>
-                <strong>Identity verification</strong>
-                <span>Establish your creator identity</span>
-              </div>
+                  <div>
+                    <strong>Identity verification</strong>
+                    <span>Establish your creator identity</span>
+                  </div>
 
-              <span className="toolkit-state">SETUP</span>
-            </div>
+                  <span className="toolkit-state">SETUP</span>
+                </button>
 
-            <div className="toolkit-item">
-              <div className="toolkit-icon toolkit-amber">
-                <Users size={17} />
-              </div>
+                <button
+                  type="button"
+                  className="toolkit-item toolkit-item-button"
+                  onClick={() => navigate('/reports')}
+                >
+                  <div className="toolkit-icon toolkit-amber">
+                    <Users size={17} />
+                  </div>
 
-              <div>
-                <strong>Impersonation reports</strong>
-                <span>Review suspicious profiles</span>
-              </div>
+                  <div>
+                    <strong>Impersonation reports</strong>
+                    <span>Review suspicious profiles</span>
+                  </div>
 
-              <span className="toolkit-state">SETUP</span>
-            </div>
+                  <span className="toolkit-state">SETUP</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="toolkit-item">
+                  <div className="toolkit-icon toolkit-blue">
+                    <ScanSearch size={17} />
+                  </div>
+
+                  <div>
+                    <strong>Phishing analysis</strong>
+                    <span>Inspect suspicious links</span>
+                  </div>
+
+                  <span className="toolkit-state">AVAILABLE</span>
+                </div>
+
+                <div className="toolkit-item">
+                  <div className="toolkit-icon toolkit-violet">
+                    <Fingerprint size={17} />
+                  </div>
+
+                  <div>
+                    <strong>Identity verification</strong>
+                    <span>Establish your creator identity</span>
+                  </div>
+
+                  <span className="toolkit-state">SETUP</span>
+                </div>
+
+                <div className="toolkit-item">
+                  <div className="toolkit-icon toolkit-amber">
+                    <Users size={17} />
+                  </div>
+
+                  <div>
+                    <strong>Impersonation reports</strong>
+                    <span>Review suspicious profiles</span>
+                  </div>
+
+                  <span className="toolkit-state">SETUP</span>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="protection-footnote">
@@ -1130,11 +1348,49 @@ function CompleteProfile() {
 }
 
 function WorkspaceLayout() {
+  const [desktopOpen, setDesktopOpen] = useState(true)
   const [mobileOpen, setMobileOpen] = useState(false)
 
   const location = useLocation()
 
   const { user } = useAuth()
+  const { isDemo } = useDataMode()
+
+  useEffect(() => {
+    if (!mobileOpen) {
+      return
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileOpen(false)
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [mobileOpen])
+
+  const handleCloseSidebar = () => {
+    if (window.matchMedia('(max-width: 900px)').matches) {
+      setMobileOpen(false)
+    } else {
+      setDesktopOpen(false)
+    }
+  }
+
+  const handleOpenSidebar = () => {
+    if (window.matchMedia('(max-width: 900px)').matches) {
+      setMobileOpen(true)
+    } else {
+      setDesktopOpen(true)
+    }
+  }
+
+  const isEligibleCreator =
+    user?.role?.toUpperCase() === 'CREATOR' && Boolean(user.email_verified)
 
   const currentPage =
     navigation.find(
@@ -1149,16 +1405,31 @@ function WorkspaceLayout() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${!desktopOpen ? 'app-shell-sidebar-collapsed' : ''}`}>
       <Sidebar
+        desktopOpen={desktopOpen}
         mobileOpen={mobileOpen}
-        onClose={() => setMobileOpen(false)}
+        onClose={handleCloseSidebar}
       />
 
       <main className="main-area">
         <Topbar
-          onMenuClick={() => setMobileOpen(true)}
+          currentPage={currentPage}
+          desktopOpen={desktopOpen}
+          onMenuClick={handleOpenSidebar}
         />
+
+        {isDemo && (
+          <div className="demo-session-banner" role="status">
+            <span
+              className="data-mode-dot data-mode-dot-demo"
+              aria-hidden="true"
+            />
+            <span>
+              Demo session: simulated data, not saved to your account
+            </span>
+          </div>
+        )}
 
         <Routes>
           <Route
@@ -1195,25 +1466,29 @@ function WorkspaceLayout() {
 
           <Route
             path="/accounts"
-            element={
-              <PlaceholderPage title="Connected accounts" />
-            }
+            element={<ConnectedAccountsPage />}
           />
 
           <Route
-             path="/threats"
-              element={<ThreatMonitoringPage />}
+            path="/threats"
+            element={
+              isEligibleCreator || isDemo ? (
+                <ThreatMonitoringPage />
+              ) : (
+                <PlaceholderPage title="Access denied" />
+              )
+            }
           />
           <Route
             path="/reports"
-             element={
-              user?.role?.toUpperCase() === 'CREATOR' ? (
-          <SecurityReportsPage />
-           ) : (
-      <PlaceholderPage title="Security reports are available to creators only" />
-    )
-  }
-/>
+            element={
+              user?.role?.toUpperCase() === 'CREATOR' || isDemo ? (
+                <SecurityReportsPage />
+              ) : (
+                <PlaceholderPage title="Security reports are available to creators only" />
+              )
+            }
+          />
 
           <Route
   path="/audit"
@@ -1221,10 +1496,23 @@ function WorkspaceLayout() {
 />
 
           <Route
+            path="/url-scanner"
+            element={<UrlScannerPage />}
+          />
+
+          <Route
             path="/settings"
-            element={
-              <PlaceholderPage title="Settings" />
-            }
+            element={<SettingsPage />}
+          />
+
+          <Route
+            path="/forgot-password"
+            element={<ForgotPasswordPage />}
+          />
+
+          <Route
+            path="/reset-password"
+            element={<ResetPasswordPage />}
           />
 
           <Route
@@ -1240,11 +1528,7 @@ function WorkspaceLayout() {
 }
 
 function App() {
-  return (
-    <BrowserRouter>
-      <WorkspaceLayout />
-    </BrowserRouter>
-  )
+  return <WorkspaceLayout />
 }
 
 export default App

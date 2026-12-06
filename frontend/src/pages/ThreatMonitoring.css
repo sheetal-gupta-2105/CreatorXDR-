@@ -93,7 +93,7 @@
     place-items: center;
     border-radius: 9px;
     color: var(--cx-primary);
-    background: #edf5ff;
+    background: var(--cx-primary-soft);
   }
   
   .threat-metric-card > strong {
@@ -166,7 +166,7 @@
   .threat-profile-item:hover,
   .threat-profile-item.selected {
     border-color: rgba(0, 102, 204, 0.3);
-    background: #f1f7ff;
+    background: var(--cx-primary-soft);
   }
   
   .threat-profile-avatar {
@@ -177,7 +177,7 @@
     place-items: center;
     border-radius: 50%;
     color: var(--cx-primary);
-    background: #e5f1ff;
+    background: var(--cx-primary-soft);
     font-size: 14px;
     font-weight: 700;
   }
@@ -224,7 +224,7 @@
   }
   
   .threat-empty-inline > svg {
-    color: #8b9aad;
+    color: var(--cx-text-secondary);
   }
   
   .threat-empty-inline strong {
@@ -523,52 +523,52 @@
   
   .threat-risk-low {
     color: #287b53;
-    background: #eaf7ef;
+    background: var(--cx-green-bg);
   }
   
   .threat-risk-medium {
     color: #936719;
-    background: #fff5df;
+    background: var(--cx-amber-bg);
   }
   
   .threat-risk-high {
     color: #b45b24;
-    background: #fff0e5;
+    background: var(--cx-amber-bg);
   }
   
   .threat-risk-critical {
     color: #bd3545;
-    background: #ffeaed;
+    background: var(--cx-red-bg);
   }
   
   .threat-status-badge {
-    color: #5d6673;
-    background: #f0f1f3;
+    color: var(--cx-text-muted);
+    background: var(--cx-surface-hover);
   }
   
   .threat-status-new {
-    color: #386ba5;
-    background: #edf4ff;
+    color: var(--cx-primary);
+    background: var(--cx-primary-soft);
   }
   
   .threat-status-reviewing {
     color: #94671a;
-    background: #fff5df;
+    background: var(--cx-amber-bg);
   }
   
   .threat-status-confirmed {
     color: #b23c4c;
-    background: #ffeaed;
+    background: var(--cx-red-bg);
   }
   
   .threat-status-safe {
     color: #287b53;
-    background: #eaf7ef;
+    background: var(--cx-green-bg);
   }
   
   .threat-status-dismissed {
-    color: #626b78;
-    background: #f0f1f3;
+    color: var(--cx-text-muted);
+    background: var(--cx-surface-hover);
   }
   
   .threat-view-button {
@@ -597,7 +597,7 @@
     place-items: center;
     border-radius: 14px;
     color: var(--cx-primary);
-    background: #edf5ff;
+    background: var(--cx-primary-soft);
   }
   
   .threat-empty-state h3 {
@@ -722,7 +722,7 @@
     height: 6px;
     overflow: hidden;
     border-radius: 99px;
-    background: #eceef1;
+    background: var(--cx-surface-hover);
   }
   
   .threat-score-track span {
@@ -770,12 +770,12 @@
   
   .signal-available {
     color: #287b53;
-    background: #eaf7ef;
+    background: var(--cx-green-bg);
   }
   
   .signal-missing {
     color: #8a6a30;
-    background: #fff5df;
+    background: var(--cx-amber-bg);
   }
   
   .threat-scoring-note {
@@ -838,15 +838,15 @@
   }
   
   .threat-message-error {
-    border-color: #f2c9cd;
+    border-color: var(--cx-red-border);
     color: #a52e3b;
-    background: #fff1f2;
+    background: var(--cx-red-bg);
   }
   
   .threat-message-success {
     border-color: #c6e7d2;
     color: #287b53;
-    background: #effaf3;
+    background: var(--cx-green-bg);
   }
   
   .threat-page-message {
@@ -972,7 +972,7 @@
 
 .threat-profile-row.selected {
   border-color: rgba(0, 102, 204, 0.25);
-  background: #f1f7ff;
+  background: var(--cx-primary-soft);
 }
 
 .threat-profile-row .threat-profile-item {

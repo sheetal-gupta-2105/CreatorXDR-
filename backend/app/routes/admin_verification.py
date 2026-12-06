@@ -19,14 +19,18 @@ from flask import (
 )
 from flask_jwt_extended import jwt_required, get_jwt_identity
 
-from app.extensions import db
+from app.extensions import db, limiter
+from app.extensions.limiter import get_user_or_ip
 from app.models.user import User
+
 from app.models.verification import (
     VerificationSubmission,
     VerificationReview,
 )
 from app.models.ocr_result import OCRResult
 from app.models.admin_audit import AdminAuditLog
+from app.services.email import send_review_decision_email
+
 
 
 admin_verification_bp = Blueprint(
@@ -87,6 +91,14 @@ def _admin_submission_dict(submission):
         "ocr_status": submission.ocr_status,
         "ocr_confidence": submission.ocr_confidence,
         "duplicate_detected": submission.duplicate_detected,
+        "quarantined": submission.quarantined,
+        "quarantine_reason": submission.quarantine_reason,
+        "correction_mismatch": submission.correction_mismatch,
+        "confirmed_at": (
+            submission.confirmed_at.isoformat()
+            if submission.confirmed_at
+            else None
+        ),
         "submitted_at": submission.submitted_at.isoformat(),
         "reviewed_at": (
             submission.reviewed_at.isoformat()
@@ -126,8 +138,10 @@ def _decrypt_value(encrypted_value, fernet):
 
 
 @admin_verification_bp.get("/submissions")
+@limiter.limit(lambda: current_app.config.get("RATELIMIT_ADMIN_QUEUE", "30 per minute"), key_func=get_user_or_ip)
 @jwt_required()
 def list_review_queue():
+
     admin = _get_admin()
 
     if not admin:
@@ -153,7 +167,8 @@ def list_review_queue():
         .filter(
             VerificationSubmission.status.in_(
                 REVIEWABLE_STATUSES
-            )
+            ),
+            VerificationSubmission.quarantined.is_(False),
         )
     )
 
@@ -205,6 +220,11 @@ def get_submission_details(submission_id):
             "error": "Submission not found."
         }), 404
 
+    if submission.quarantined or submission.status == "QUARANTINED":
+        return jsonify({
+            "error": "Quarantined documents cannot be accessed."
+        }), 403
+
     result = OCRResult.query.filter_by(
         submission_id=submission.id
     ).first()
@@ -236,11 +256,26 @@ def get_submission_details(submission_id):
                 fernet,
             )
 
+            decrypted_corrected = _decrypt_value(
+                result.encrypted_corrected_data,
+                fernet,
+            )
+
             ocr_data = {
                 "text": decrypted_text,
                 "identity_data": (
                     json.loads(decrypted_identity)
                     if decrypted_identity
+                    else None
+                ),
+                "corrected_identity_data": (
+                    json.loads(decrypted_corrected)
+                    if decrypted_corrected
+                    else None
+                ),
+                "corrected_at": (
+                    result.corrected_at.isoformat()
+                    if result.corrected_at
                     else None
                 ),
                 "extraction_status": result.extraction_status,
@@ -296,8 +331,10 @@ def get_submission_details(submission_id):
 @admin_verification_bp.get(
     "/submissions/<submission_id>/document"
 )
+@limiter.limit(lambda: current_app.config.get("RATELIMIT_ADMIN_DOCUMENT_STREAM", "30 per minute"), key_func=get_user_or_ip)
 @jwt_required()
 def get_submission_document(submission_id):
+
     admin = _get_admin()
 
     if not admin:
@@ -314,6 +351,11 @@ def get_submission_document(submission_id):
         return jsonify({
             "error": "Submission not found."
         }), 404
+
+    if submission.quarantined or submission.status == "QUARANTINED":
+        return jsonify({
+            "error": "Quarantined documents cannot be accessed."
+        }), 403
 
     if submission.mime_type not in ALLOWED_MIME_TYPES:
         return jsonify({
@@ -388,8 +430,10 @@ def get_submission_document(submission_id):
 @admin_verification_bp.post(
     "/submissions/<submission_id>/review"
 )
+@limiter.limit(lambda: current_app.config.get("RATELIMIT_ADMIN_ACTIONS", "60 per minute"), key_func=get_user_or_ip)
 @jwt_required()
 def review_submission(submission_id):
+
     admin = _get_admin()
 
     if not admin:
@@ -519,6 +563,23 @@ def review_submission(submission_id):
 
         # Review and audit event are committed atomically.
         db.session.commit()
+
+        # Dispatch decision email notification asynchronously after successful commit
+        try:
+            send_review_decision_email(
+                to_email=submission.user.email,
+                user_name=submission.user.full_name,
+                document_type=submission.document_type,
+                decision=decision,
+                reason_code=reason_code or None,
+                reviewer_notes=reviewer_notes or None,
+            )
+        except Exception:
+            logger.exception(
+                "Failed to dispatch review notification email for submission %s",
+                submission.id,
+            )
+
 
         return jsonify({
             "message": "Review decision recorded.",

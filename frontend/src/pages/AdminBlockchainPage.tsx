@@ -29,6 +29,12 @@ import {
   type MerkleBatchDetails,
 } from '../services/adminBlockchainApi'
 
+import { useDataMode } from '../context/DataModeContext'
+import {
+  mapDemoBatch,
+  mapDemoBatchDetails,
+  mapDemoBlockchainOverview,
+} from '../demo/demoMappers'
 import './AdminBlockchain.css'
 
 const PAGE_SIZE = 25
@@ -110,9 +116,10 @@ function MetricCard({
 }
 
 export default function AdminBlockchainPage() {
-  const [overview, setOverview] = useState<BlockchainOverview | null>(null)
-  const [batches, setBatches] = useState<MerkleBatch[]>([])
-  const [totalBatches, setTotalBatches] = useState(0)
+  const { isDemo, dataset, showToast } = useDataMode()
+  const [liveOverview, setLiveOverview] = useState<BlockchainOverview | null>(null)
+  const [liveBatches, setLiveBatches] = useState<MerkleBatch[]>([])
+  const [liveTotalBatches, setLiveTotalBatches] = useState(0)
 
   const [selectedBatch, setSelectedBatch] =
     useState<MerkleBatchDetails | null>(null)
@@ -131,7 +138,29 @@ export default function AdminBlockchainPage() {
   const [error, setError] = useState<string | null>(null)
   const [actionMessage, setActionMessage] = useState<string | null>(null)
 
+  const overview = isDemo
+    ? mapDemoBlockchainOverview(dataset.adminBlockchain)
+    : liveOverview
+
+  const filteredDemoBatches = isDemo
+    ? dataset.adminBlockchain.batches
+        .filter((b) => filter === 'ALL' || b.status === filter)
+        .map(mapDemoBatch)
+    : []
+
+  const batches = isDemo
+    ? filteredDemoBatches.slice(offset, offset + PAGE_SIZE)
+    : liveBatches
+
+  const totalBatches = isDemo ? filteredDemoBatches.length : liveTotalBatches
+
   const loadDashboard = useCallback(async () => {
+    if (isDemo) {
+      setLoading(false)
+      setError(null)
+      return
+    }
+
     setLoading(true)
     setError(null)
 
@@ -145,9 +174,9 @@ export default function AdminBlockchainPage() {
         }),
       ])
 
-      setOverview(overviewResponse)
-      setBatches(batchResponse.batches)
-      setTotalBatches(batchResponse.total)
+      setLiveOverview(overviewResponse)
+      setLiveBatches(batchResponse.batches)
+      setLiveTotalBatches(batchResponse.total)
     } catch (err) {
       setError(
         err instanceof Error
@@ -157,13 +186,21 @@ export default function AdminBlockchainPage() {
     } finally {
       setLoading(false)
     }
-  }, [offset, filter])
+  }, [isDemo, offset, filter])
 
   useEffect(() => {
     void loadDashboard()
   }, [loadDashboard])
 
   const loadBatchDetails = async (batchId: string) => {
+    if (isDemo) {
+      const found = dataset.adminBlockchain.batches.find((b) => b.id === batchId)
+      setSelectedBatch(found ? mapDemoBatchDetails(found) : null)
+      setVerification(null)
+      setActionMessage(null)
+      return
+    }
+
     setDetailLoading(true)
     setSelectedBatch(null)
     setVerification(null)
@@ -184,6 +221,11 @@ export default function AdminBlockchainPage() {
   }
 
   const handleAnchor = async (batch: MerkleBatch) => {
+    if (isDemo) {
+      showToast('Anchoring is simulated on the demo local chain.')
+      setActionMessage('Simulated batch anchor preview (no on-chain write).')
+      return
+    }
     const confirmed = window.confirm(
       `Anchor batch ${shortenHash(batch.id)} to the connected blockchain?`,
     )
@@ -218,6 +260,11 @@ export default function AdminBlockchainPage() {
   }
 
   const handleVerify = async (batchId: string) => {
+    if (isDemo) {
+      showToast('Batch verification is simulated in demo mode.')
+      setActionMessage('Simulated batch verification (no on-chain call).')
+      return
+    }
     setVerificationLoading(true)
     setVerification(null)
     setError(null)
@@ -321,7 +368,11 @@ export default function AdminBlockchainPage() {
           <div className="blockchain-network-grid">
             <div>
               <span className="blockchain-field-label">NETWORK</span>
-              <strong>{getNetworkName(connection?.chain_id)}</strong>
+              <strong>
+                {isDemo
+                  ? dataset.adminBlockchain.networkLabel
+                  : getNetworkName(connection?.chain_id)}
+              </strong>
             </div>
 
             <div>

@@ -1,10 +1,11 @@
 
 from datetime import datetime
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import jwt_required, get_jwt_identity
 
-from app.extensions import db
+from app.extensions import db, limiter
+from app.extensions.limiter import get_user_or_ip
 from app.models.user import User
 from app.models.admin_audit import AdminAuditLog
 
@@ -46,6 +47,10 @@ def _parse_datetime(value):
 
 
 @audit_bp.get("/events")
+@limiter.limit(
+    lambda: current_app.config.get("RATELIMIT_AUDIT_EVENTS", "60 per minute"),
+    key_func=get_user_or_ip,
+)
 @jwt_required()
 def list_audit_events():
     user = _get_authenticated_user()
