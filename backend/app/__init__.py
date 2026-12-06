@@ -185,7 +185,7 @@ def create_app(test_config=None):
         health_bp,
         url_prefix="/api",
     )
-        # Register unified audit trail routes
+    # Register unified audit trail routes
     app.register_blueprint(
         audit_bp,
         url_prefix="/api/audit",

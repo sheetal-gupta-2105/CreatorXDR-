@@ -1,5 +1,5 @@
 
-from typing import Optional
+from typing import Optional, FrozenSet
 
 from sqlalchemy.orm import joinedload
 
@@ -7,7 +7,7 @@ from app.extensions import db
 from app.models import (
     AdminAuditLog,
     MerkleBatch,
-    
+
     MerkleBatchLeaf,
 )
 from app.blockchain.hashing import (
@@ -24,6 +24,19 @@ from app.blockchain.merkle_tree import (
 DEFAULT_BATCH_SIZE = 100
 MAX_BATCH_SIZE = 1000
 
+# Events that should never be anchored to Ethereum blockchain.
+# Auth events are too high-volume and expensive to anchor.
+# This allowlist is required before enabling HASH_VERSION_V2.
+EVENTS_NOT_ANCHORABLE: FrozenSet[str] = frozenset({
+    "LOGIN_FAILED",
+    "LOGIN_SUCCEEDED",
+    "OTP_RESENT",
+    "PASSWORD_RESET_REQUESTED",
+    "PASSWORD_RESET_COMPLETED",
+    "PASSWORD_RESET_FAILED",
+    "REFRESH_TOKEN_REUSE_DETECTED",
+})
+
 
 class MerkleBatchError(Exception):
     """Raised when a Merkle batch cannot be created or verified."""
@@ -39,6 +52,7 @@ def create_merkle_batch(
     - Have a stored event hash.
     - Use the current hash version.
     - Have not already been assigned to a batch.
+    - Are NOT in EVENTS_NOT_ANCHORABLE (auth events too expensive to anchor).
 
     The batch and its leaves are persisted atomically.
     Returns None if no eligible events are available.
@@ -64,6 +78,7 @@ def create_merkle_batch(
                 AdminAuditLog.event_hash.isnot(None),
                 AdminAuditLog.hash_version == HASH_VERSION,
                 MerkleBatchLeaf.id.is_(None),
+                AdminAuditLog.event_type.notin_(EVENTS_NOT_ANCHORABLE),
             )
             .order_by(
                 AdminAuditLog.created_at.asc(),
@@ -177,8 +192,8 @@ def verify_merkle_batch(batch_id: str) -> bool:
         return False
 
     if batch.hash_version not in SUPPORTED_HASH_VERSIONS:
-        
         return False
+
     leaves = sorted(
         batch.leaves,
         key=lambda leaf: leaf.leaf_index,

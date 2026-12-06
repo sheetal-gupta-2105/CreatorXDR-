@@ -39,6 +39,7 @@ def stage2_app(tmp_path):
         "QUARANTINE_STORAGE_PATH": str(quarantine_dir),
         "OCR_ENCRYPTION_KEY": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
         "REDIS_URL": "",
+        "JWT_SECRET_KEY": "stage2-test-jwt-secret-key-for-testing-only",
     })
     _DEV_REVOKED_JTIS.clear()
     with app.app_context():
