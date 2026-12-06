@@ -1,5 +1,6 @@
 import type { RiskLevel, InvestigationStatus, SocialPlatform } from '../services/threatApi'
 import type { BatchStatus } from '../services/adminBlockchainApi'
+import type { UrlScanResult } from '../services/urlScanApi'
 
 export type DemoProviderId = 'google' | 'youtube' | 'instagram' | 'x'
 
@@ -191,6 +192,7 @@ export type DemoDataset = {
   }
   auditEvents: DemoAuditEntry[]
   identitySubmissions: DemoIdentitySubmission[]
+  urlScans: UrlScanResult[]
   adminVerification: {
     submissions: DemoAdminQueueItem[]
   }
@@ -581,6 +583,84 @@ export function buildDemoDataset(referenceNow = Date.now()): DemoDataset {
         ocrConfidence: 0.94,
         submittedAt: isoAgo(48),
         reviewedAt: null,
+      },
+    ],
+    urlScans: [
+      {
+        id: 'demo-urlscan-1',
+        normalized_url: 'http://verify-sponsor-offer.phishing.example/login',
+        path_truncated: false,
+        risk_level: 'HIGH',
+        risk_score: 90,
+        signals: [
+          {
+            code: 'NOT_HTTPS',
+            explanation: 'Uses HTTP instead of HTTPS, so transport is unencrypted.',
+          },
+          {
+            code: 'MANY_HYPHENS',
+            explanation: 'Hostname contains 2 or more hyphens.',
+          },
+          {
+            code: 'SUSPICIOUS_KEYWORD',
+            explanation:
+              'Contains a sensitive action keyword (such as login, verify, sponsor, secure, or account) in the host or path; legitimate sites may also use these words.',
+          },
+          {
+            code: 'KNOWN_BAD',
+            explanation: 'Host matches a configured known-bad domain.',
+          },
+        ],
+        known_bad: true,
+        needs_review: true,
+        limited_confidence: true,
+        disclaimer:
+          'Indicator for review, not a verdict. A low score does not mean a link is safe.',
+        query_ignored: true,
+        credentials_ignored: false,
+        created_at: isoAgo(1),
+      },
+      {
+        id: 'demo-urlscan-2',
+        normalized_url: 'https://portal.brand-partner.example/sponsor-brief',
+        path_truncated: false,
+        risk_level: 'MEDIUM',
+        risk_score: 35,
+        signals: [
+          {
+            code: 'MANY_SUBDOMAINS',
+            explanation: 'Hostname has more than 3 dot-separated labels.',
+          },
+          {
+            code: 'SUSPICIOUS_KEYWORD',
+            explanation:
+              'Contains a sensitive action keyword (such as login, verify, sponsor, secure, or account) in the host or path; legitimate sites may also use these words.',
+          },
+        ],
+        known_bad: false,
+        needs_review: true,
+        limited_confidence: true,
+        disclaimer:
+          'Indicator for review, not a verdict. A low score does not mean a link is safe.',
+        query_ignored: false,
+        credentials_ignored: false,
+        created_at: isoAgo(6),
+      },
+      {
+        id: 'demo-urlscan-3',
+        normalized_url: 'https://media.creator.example/press-kit',
+        path_truncated: false,
+        risk_level: 'LOW',
+        risk_score: 0,
+        signals: [],
+        known_bad: false,
+        needs_review: false,
+        limited_confidence: true,
+        disclaimer:
+          'Indicator for review, not a verdict. A low score does not mean a link is safe.',
+        query_ignored: false,
+        credentials_ignored: false,
+        created_at: isoAgo(18),
       },
     ],
     adminVerification: {

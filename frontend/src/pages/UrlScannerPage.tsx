@@ -11,6 +11,8 @@ import {
 } from 'lucide-react'
 
 import { useAuth } from '../context/AuthContext'
+import { useDataMode } from '../context/DataModeContext'
+import { DemoUrlValidationError } from '../demo/urlScannerDemo'
 import {
   listUrlScans,
   scanUrl,
@@ -58,6 +60,7 @@ function RiskBadge({ level }: { level: UrlRiskLevel }) {
 
 export default function UrlScannerPage() {
   const { user } = useAuth()
+  const { isDemo, dataset, scanDemoUrl } = useDataMode()
 
   const [urlInput, setUrlInput] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -96,6 +99,22 @@ export default function UrlScannerPage() {
 
   const loadHistory = useCallback(
     async (targetOffset: number) => {
+      if (isDemo) {
+        const allItems = dataset.urlScans
+        const slice = allItems.slice(targetOffset, targetOffset + PAGE_LIMIT)
+        setHistory(slice)
+        setTotal(allItems.length)
+        setOffset(targetOffset)
+        setActiveResult((prev) =>
+          prev && allItems.some((item) => item.id === prev.id)
+            ? prev
+            : (slice[0] ?? null),
+        )
+        setHistoryError(null)
+        setLoadingHistory(false)
+        return
+      }
+
       if (!user) {
         setLoadingHistory(false)
         return
@@ -119,8 +138,18 @@ export default function UrlScannerPage() {
         setLoadingHistory(false)
       }
     },
-    [user],
+    [isDemo, dataset.urlScans, user],
   )
+
+  // Clear active state on mode switch so Live and Simulated rows never mix.
+  useEffect(() => {
+    setActiveResult(null)
+    setHistory([])
+    setTotal(0)
+    setOffset(0)
+    setError(null)
+    setHistoryError(null)
+  }, [isDemo])
 
   useEffect(() => {
     void loadHistory(0)
@@ -140,6 +169,24 @@ export default function UrlScannerPage() {
 
     setSubmitting(true)
     setError(null)
+
+    if (isDemo) {
+      try {
+        const result = scanDemoUrl(trimmed)
+        setActiveResult(result)
+        setUrlInput('')
+        setOffset(0)
+      } catch (err) {
+        if (err instanceof DemoUrlValidationError) {
+          setError(err.message)
+        } else {
+          setError('Enter a valid http or https URL (up to 2,048 characters, no whitespace).')
+        }
+      } finally {
+        setSubmitting(false)
+      }
+      return
+    }
 
     try {
       const result = await scanUrl(trimmed)
@@ -240,11 +287,16 @@ export default function UrlScannerPage() {
           <div className="urlscan-card" aria-live="polite">
             <div className="urlscan-card-head">
               <h2>Latest indicator result</h2>
-              {activeResult && (
-                <span className="urlscan-score-pill">
-                  Score: {activeResult.risk_score} / 100
-                </span>
-              )}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                {isDemo && activeResult && (
+                  <span className="urlscan-sim-tag">Simulated</span>
+                )}
+                {activeResult && (
+                  <span className="urlscan-score-pill">
+                    Score: {activeResult.risk_score} / 100
+                  </span>
+                )}
+              </div>
             </div>
 
             {!activeResult ? (
@@ -360,6 +412,7 @@ export default function UrlScannerPage() {
                           <span>
                             {item.risk_level} ({item.risk_score}/100)
                           </span>
+                          {isDemo && <span className="urlscan-sim-tag">Simulated</span>}
                           <span>{formatScanTime(item.created_at)}</span>
                         </span>
                       </button>

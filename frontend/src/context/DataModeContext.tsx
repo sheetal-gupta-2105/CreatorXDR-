@@ -27,6 +27,8 @@ import type {
   ProfileInput,
 } from '../services/threatApi'
 import type { AdminDecisionPayload } from '../services/adminVerificationApi'
+import type { UrlScanResult } from '../services/urlScanApi'
+import { analyzeDemoUrl } from '../demo/urlScannerDemo'
 
 export type DataMode = 'live' | 'demo'
 
@@ -95,6 +97,9 @@ function readPersistedDataset(): DemoDataset {
       auditEvents: Array.isArray(parsed.auditEvents)
         ? parsed.auditEvents
         : fallback.auditEvents,
+      urlScans: Array.isArray(parsed.urlScans)
+        ? parsed.urlScans
+        : fallback.urlScans,
       identitySubmissions: Array.isArray(parsed.identitySubmissions)
         ? parsed.identitySubmissions
         : fallback.identitySubmissions,
@@ -164,6 +169,7 @@ type DataModeContextValue = {
     documentType: string,
     issuingCountry: string,
   ) => void
+  scanDemoUrl: (rawUrl: string) => UrlScanResult
   reviewDemoAdminSubmission: (
     submissionId: string,
     payload: AdminDecisionPayload,
@@ -566,6 +572,15 @@ export function DataModeProvider({ children }: { children: ReactNode }) {
     [updateDataset],
   )
 
+  const scanDemoUrl = useCallback((rawUrl: string): UrlScanResult => {
+    const result = analyzeDemoUrl(rawUrl)
+    setDataset((prev) => ({
+      ...prev,
+      urlScans: [result, ...prev.urlScans].slice(0, 50),
+    }))
+    return result
+  }, [])
+
   const reviewDemoAdminSubmission = useCallback(
     (submissionId: string, payload: AdminDecisionPayload) => {
       const nowIso = new Date().toISOString()
@@ -641,6 +656,7 @@ export function DataModeProvider({ children }: { children: ReactNode }) {
       analyzeDemoCandidate,
       updateDemoThreatStatus,
       submitDemoIdentitySample,
+      scanDemoUrl,
       reviewDemoAdminSubmission,
       resetDemoSession,
       toasts,
@@ -662,6 +678,7 @@ export function DataModeProvider({ children }: { children: ReactNode }) {
       analyzeDemoCandidate,
       updateDemoThreatStatus,
       submitDemoIdentitySample,
+      scanDemoUrl,
       reviewDemoAdminSubmission,
       resetDemoSession,
       toasts,
